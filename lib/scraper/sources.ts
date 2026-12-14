@@ -1,4 +1,5 @@
 import { alternativeGalleryAdapter } from './adapters/alternativegallery';
+import { civicAdapter } from './adapters/civic';
 import { djBradScottAdapter } from './adapters/djbradscott';
 import { godfreyAdapter } from './adapters/godfrey';
 import { inkwellAdapter } from './adapters/inkwell';
@@ -19,4 +20,5 @@ export const SOURCES: Source[] = [
 	{ key: 'djbradscott', displayName: 'DJ Brad Scott', adapter: djBradScottAdapter },
 	{ key: 'touchstone', displayName: 'Touchstone Theatre', adapter: touchstoneAdapter },
 	{ key: 'alternativegallery', displayName: 'The Alternative Gallery', adapter: alternativeGalleryAdapter },
+	{ key: 'civic', displayName: 'Civic Theatre of Allentown', adapter: civicAdapter },
 ];
