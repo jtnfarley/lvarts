@@ -6,6 +6,7 @@ import parse from 'html-react-parser';
 import createDOMPurify from 'dompurify';
 import PostTemplateTags from '../PostUi/PostTemplateTags';
 import EventBadges from './EventBadges';
+import RsvpButtons from './RsvpButtons';
 import { FeedRow } from '@/lib/models/initFeedRow';
 import imageUrl from '@/constants/imageUrl';
 
@@ -14,7 +15,7 @@ const eventMonthFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'America/N
 const eventDayFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', day: 'numeric' });
 const eventTimeFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit', hour12: true });
 
-export default function EventContent(props:{post:FeedRow, googleMapsApiKey:string | undefined}) {
+export default function EventContent(props:{post:FeedRow, googleMapsApiKey:string | undefined, signedIn:boolean}) {
     const post = props.post;
 	const [cleanContent, setCleanContent] = useState<string>(post.content || '');
 	const [templateTagArr, setTemplateTagArr] = useState<Array<{
@@ -167,6 +168,9 @@ export default function EventContent(props:{post:FeedRow, googleMapsApiKey:strin
 					</div>
 				}
 				<EventBadges post={post}/>
+				{post.rsvp && post.eventid &&
+					<RsvpButtons eventId={post.eventid} eventDate={post.eventdate} summary={post.rsvp} signedIn={props.signedIn}/>
+				}
 				{cleanContent &&
 					<div className='text-sm font-normal'>{parse(cleanContent)}</div>
 				}

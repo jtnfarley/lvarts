@@ -9,6 +9,7 @@ import PostHeader from './PostHeader';
 import PostContent from './PostContent';
 import PostActions from './PostActions';
 import EventBadges from '../Events/EventBadges';
+import RsvpButtons from '../Events/RsvpButtons';
 import { FeedRow } from '@/lib/models/initFeedRow';
 import { recordBoostImpression } from '@/app/actions/boost';
 
@@ -45,6 +46,11 @@ export default function PostUi(props:{postData:FeedRow, user:User, googleMapsApi
 				<PostHeader postData={post} user={user} currentUserPost={currentUserPost}/>
 				<PostContent post={post} googleMapsApiKey={props.googleMapsApiKey}/>
 				{post.posttype === 'event' && <EventBadges post={post} className='px-4'/>}
+				{post.rsvp && post.eventid &&
+					<div className='px-4'>
+						<RsvpButtons eventId={post.eventid} eventDate={post.eventdate} summary={post.rsvp} signedIn={Boolean(user?.userdetails?.id)}/>
+					</div>
+				}
 				<div className='grid grid-flow-col grid-rows-1 px-4 py-4'>
 					<PostActions postData={post} user={user} currentUserPost={currentUserPost}/>
 				</div>

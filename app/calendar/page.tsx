@@ -43,7 +43,7 @@ export default async function Calendar({ searchParams }: {
 					}
 					<EventFilterForm filters={filters}/>
 					<div>
-						<EventsByMonth events={events} emptyMessage={Object.values(filters).some(Boolean) ? 'No events match those filters.' : undefined}/>
+						<EventsByMonth events={events} signedIn={Boolean(user?.userdetails?.id)} emptyMessage={Object.values(filters).some(Boolean) ? 'No events match those filters.' : undefined}/>
 					</div>
 				</div>
 			</div>

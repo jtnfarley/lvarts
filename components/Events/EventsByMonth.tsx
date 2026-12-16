@@ -29,7 +29,7 @@ function groupByMonth(events: FeedRow[]): MonthBucket[] {
 	return buckets;
 }
 
-export default function EventsByMonth(props:{events:FeedRow[], emptyMessage?:string}) {
+export default function EventsByMonth(props:{events:FeedRow[], signedIn:boolean, emptyMessage?:string}) {
 	const months = groupByMonth(props.events);
 	const eventCount = months.reduce((total, month) => total + month.events.length, 0);
 
@@ -65,7 +65,7 @@ export default function EventsByMonth(props:{events:FeedRow[], emptyMessage?:str
 						{name} {year}
 					</h2>
 					<div className='grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3'>
-						{events.map(post => <EventUi key={post.id} post={post}/>)}
+						{events.map(post => <EventUi key={post.id} post={post} signedIn={props.signedIn}/>)}
 					</div>
 				</section>
 			))}

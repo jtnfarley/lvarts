@@ -91,6 +91,23 @@ model events {
   soldout   Boolean   @default(false)
   agepolicy String?   @db.VarChar
   genres    String[]  @default([])
+  eventrsvps eventrsvps[]
+}
+
+// Going / Interested. status is 'going' or 'interested' (a string so 'went' can be added later).
+// Foreign keys cascade, so deleting the event or the account removes the row.
+model eventrsvps {
+  id            Int         @id @default(autoincrement())
+  eventid       Int
+  userdetailsid Int
+  status        String      @db.VarChar
+  createdat     DateTime    @default(now()) @db.Timestamptz(6)
+  updatedat     DateTime    @default(now()) @db.Timestamptz(6)
+  events        events      @relation(fields: [eventid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "eventrsvps_eventFK")
+  userdetails   userdetails @relation(fields: [userdetailsid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "eventrsvps_userdetailsFK")
+
+  @@unique([eventid, userdetailsid], map: "eventrsvps_event_user_unique")
+  @@index([userdetailsid], map: "eventrsvps_userdetailsid_IX")
 }
 
 model filetypes {
@@ -285,6 +302,8 @@ model userdetails {
   biohtml                                                                      String?                @db.VarChar
   biolexical                                                                   String?                @db.VarChar
   suspended                                                                    Boolean?               @default(false)
+  // Who sees that this user is going to or interested in an event: public, followers or private.
+  rsvpvisibility                                                               String                 @default("followers") @db.VarChar
   followers_followers_followinguserdetailsidTouserdetails                      followers[]            @relation("followers_followinguserdetailsidTouserdetails")
   followers_followers_userdetailsidTouserdetails                               followers[]            @relation("followers_userdetailsidTouserdetails")
   postlikes                                                                    postlikes[]
@@ -302,6 +321,7 @@ model userdetails {
   blocksmade                                                                   userblocks[]           @relation("userblocks_blocker")
   blocksreceived                                                               userblocks[]           @relation("userblocks_blocked")
   aiusage                                                                      aiusage[]
+  eventrsvps                                                                   eventrsvps[]
 
   @@index([displayname, handle], map: "name_IX")
 }

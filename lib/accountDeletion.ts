@@ -153,6 +153,8 @@ const deleteProfileAndContent = async (
     });
     const eventIds = events.flatMap((post) => (post.eventid === null ? [] : [post.eventid]));
 
+    // Others' marks on the user's events go with the event rows (cascade); an event still used by another post keeps them.
+    await tx.eventrsvps.deleteMany({ where: { userdetailsid } });
     // Children first: every foreign key here is NO ACTION.
     await tx.userstonotifications.deleteMany({ where: { notificationid: { in: notificationIds } } });
     await tx.notifications.deleteMany({ where: { id: { in: notificationIds } } });

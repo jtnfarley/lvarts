@@ -4,6 +4,11 @@ import { currentUser } from '@/app/data/currentUser';
 import BlockedUsers from '@/components/forms/BlockedUsers';
 import ExportData from '@/components/forms/ExportData';
 import NotificationSettingsForm from '@/components/forms/NotificationSettingsForm';
+import RsvpVisibilityForm from '@/components/forms/RsvpVisibilityForm';
+import { getMyUpcomingRsvps } from '@/app/data/rsvps';
+import { isRsvpVisibility } from '@/lib/events/rsvp';
+import { loadRsvpVisibility } from '@/lib/events/rsvpStore';
+import { formatDate } from '@/lib/utils';
 import { getBlockedUsers } from '@/lib/blocks';
 import { getNotificationSettings } from '@/lib/notificationSettings';
 
@@ -16,10 +21,13 @@ export default async function Settings() {
 	const user = await currentUser();
 	if (!user.userdetails) return null;
 
-	const [blockedUsers, notificationSettings] = await Promise.all([
+	const [blockedUsers, notificationSettings, plans, savedVisibility] = await Promise.all([
 		getBlockedUsers(user.userdetails.id),
 		getNotificationSettings(user.userdetails.id),
+		getMyUpcomingRsvps(),
+		loadRsvpVisibility(user.userdetails.id),
 	]);
+	const rsvpVisibility = isRsvpVisibility(savedVisibility) ? savedVisibility : 'followers';
 
 	return (
 		<div className="rounded-box lvartsmusic-card p-3 md:p-5">
@@ -31,6 +39,28 @@ export default async function Settings() {
 					always shows everything.
 				</p>
 				<NotificationSettingsForm settings={notificationSettings} />
+			</section>
+			<section className="mt-8">
+				<h2 className="text-lg font-semibold">Going and Interested</h2>
+				<p className="mt-1 text-sm text-lvartsmusic-muted">
+					Who can see which events you marked. Everyone can see the totals; this decides who sees your name.
+				</p>
+				<RsvpVisibilityForm visibility={rsvpVisibility} />
+				<h3 className="mt-5 font-semibold">Your plans</h3>
+				{plans.length === 0 ? (
+					<p className="mt-1 text-sm text-lvartsmusic-muted">You haven&apos;t marked any upcoming events.</p>
+				) : (
+					<ul className="mt-2 flex flex-col gap-2 text-sm">
+						{plans.map((plan) => (
+							<li key={plan.eventId}>
+								<Link href={`/post/${plan.postId}`} className="font-semibold">{plan.eventName ?? 'Event'}</Link>
+								<span className="text-lvartsmusic-muted">
+									{' · '}{formatDate(plan.eventDate)}{plan.venueName && ` · ${plan.venueName}`}{' · '}{plan.status === 'going' ? 'Going' : 'Interested'}
+								</span>
+							</li>
+						))}
+					</ul>
+				)}
 			</section>
 			<section className="mt-8">
 				<h2 className="text-lg font-semibold">Blocked users</h2>

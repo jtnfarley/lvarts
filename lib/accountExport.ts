@@ -23,7 +23,7 @@ export const buildAccountExport = async (userdetailsid: number) => {
 
     const handleSelect = { select: { handle: true } } as const;
 
-    const [posts, likes, following, followers, blocks, notifications, boosts, reports, deviceCount, settings, aiRequests] =
+    const [posts, likes, following, followers, blocks, notifications, boosts, reports, deviceCount, settings, aiRequests, rsvps] =
         await Promise.all([
             prisma.posts.findMany({
                 where: { id: { in: authored.map((row) => row.postid) } },
@@ -73,6 +73,11 @@ export const buildAccountExport = async (userdetailsid: number) => {
             prisma.pushtokens.count({ where: { userdetailsid } }),
             prisma.notificationsettings.findUnique({ where: { userdetailsid } }),
             prisma.aiusage.findMany({ where: { userdetailsid }, select: { kind: true, createdat: true } }),
+            prisma.eventrsvps.findMany({
+                where: { userdetailsid },
+                orderBy: { createdat: 'asc' },
+                include: { events: { select: { eventname: true, eventdate: true } } },
+            }),
         ]);
 
     return {
@@ -86,6 +91,7 @@ export const buildAccountExport = async (userdetailsid: number) => {
             avatarUrl: fileUrl(details.userdir, details.avatar),
             links: details.userdetailsurls.map(({ urlname, url }) => ({ name: urlname, url })),
             createdAt: details.createdat,
+            goingInterestedVisibility: details.rsvpvisibility,
         },
         // Includes your comments (type "comment", with the post they replied to), private posts
         // and imported events you have not published yet.
@@ -160,6 +166,14 @@ export const buildAccountExport = async (userdetailsid: number) => {
             details: report.details,
             status: report.status,
             createdAt: report.createdat,
+        })),
+        goingAndInterested: rsvps.map((rsvp) => ({
+            eventId: rsvp.eventid,
+            eventName: rsvp.events.eventname,
+            eventDate: rsvp.events.eventdate,
+            status: rsvp.status,
+            createdAt: rsvp.createdat,
+            updatedAt: rsvp.updatedat,
         })),
         aiRequests: aiRequests.map((request) => ({ kind: request.kind, createdAt: request.createdat })),
     };

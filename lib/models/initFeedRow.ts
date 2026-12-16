@@ -1,3 +1,5 @@
+import type { RsvpSummary } from '@/lib/events/rsvp'
+
 export interface FeedRow {
     id: number
     content: string | null
@@ -38,6 +40,8 @@ export interface FeedRow {
     soldout: boolean | null
     agepolicy: string | null
     genres: string[] | null
+    // Only on event posts with an event row.
+    rsvp: RsvpSummary | null
     filetype: string | null
     filetypes: {
         filetype: string | null

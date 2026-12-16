@@ -15,6 +15,7 @@ import { isLoggedIn } from './currentUser';
 import { notBlockedByViewer } from '@/lib/blocks';
 import { eventBasicsError, parseEventFields } from '@/lib/events/eventFields';
 import { isEmptyPost } from '@/lib/posts/emptyPost';
+import { rsvpSummarySelect } from '@/lib/events/rsvp';
 import { eventFilterSql, parseEventFilters, type EventFilters } from '@/lib/events/eventFilters';
 
 const parentPostJoin = Prisma.sql`
@@ -64,7 +65,7 @@ const authorDetailsJoin = (viewerId?: number) => Prisma.sql`
 // The viewer comes from the session, never from an argument.
 const viewerUserdetailsId = async (): Promise<number | undefined> => (await isLoggedIn())?.userdetails?.id
 
-const feedRowSelect = Prisma.sql`
+const feedRowSelect = (viewerId?: number) => Prisma.sql`
     SELECT DISTINCT ON (p.id)
         p.id,
         p.content,
@@ -120,6 +121,7 @@ const feedRowSelect = Prisma.sql`
             'releaseyear', at.releaseyear, 
             'coverartfile', at.coverartfile
         ) as audio,
+        ${rsvpSummarySelect(viewerId)},
         ${parentPostSelect}
 `
 
@@ -147,7 +149,7 @@ const feedRowSharedJoins = (includePrivate: boolean, viewerId?: number) => Prism
 `
 
 const feedRowInnerQuery = (fromClause: Prisma.Sql, whereClause: Prisma.Sql = Prisma.empty, includePrivate = false, viewerId?: number) => Prisma.sql`
-    ${feedRowSelect}
+    ${feedRowSelect(viewerId)}
     ${fromClause}
     ${feedRowSharedJoins(includePrivate, viewerId)}
     ${whereClause}
