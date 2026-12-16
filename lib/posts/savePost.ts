@@ -3,6 +3,7 @@ import { prisma } from '@/prisma';
 import { pushPostActivity } from '@/lib/push';
 import { notifyMentionedUsers } from '@/app/data/postMentions';
 import { parsePostFiles } from '@/lib/posts/postImages';
+import type { EventFieldValues } from '@/lib/events/eventFields';
 
 // Trusted: saves a post for whichever author the caller names, with NO authorization.
 // Only server code that has already decided who the author is (the AI bots, the event
@@ -36,6 +37,9 @@ export const saveTrustedPost = async (postData:any) => {
 
     let {venueid, eventid} = postData
 
+    // Already validated by the caller; the bots and the importer leave it out.
+    const eventfields: EventFieldValues | undefined = postData.eventfields
+
     // `postfiles` is the ordered image list from the post form. Bots and the importer
     // still pass a single `postfile`.
     const images = postfiles === undefined ? undefined : parsePostFiles(postfiles)
@@ -67,12 +71,22 @@ export const saveTrustedPost = async (postData:any) => {
             }
         }
 
+        // A venue picked from search keeps its own address, so the one typed in the form
+        // is only used to fill in a venue that has none.
+        if (venueid && address) {
+            await prisma.venues.updateMany({
+                where: { id: venueid, OR: [{ address: null }, { address: '' }] },
+                data: { address },
+            })
+        }
+
         if (venueid) {
             eventid = await saveEvent({
                 eventdate,
                 eventname,
                 venueid,
                 eventid,
+                eventfields,
             })
         }
     }
@@ -228,8 +242,8 @@ const saveVenue = async (venueData:{venuename: string, address?: string}) => {
     })
 }
 
-const saveEvent = async (eventData:{eventname:string, eventdate:Date, venueid:number, eventid?:number}) => {
-    const {eventdate, eventname, venueid} = eventData;
+const saveEvent = async (eventData:{eventname:string, eventdate:Date, venueid:number, eventid?:number, eventfields?:EventFieldValues}) => {
+    const {eventdate, eventname, venueid, eventfields} = eventData;
 
     let {eventid} = eventData;
 
@@ -241,7 +255,8 @@ const saveEvent = async (eventData:{eventname:string, eventdate:Date, venueid:nu
             data:{
                 eventdate,
                 eventname,
-                venueid
+                venueid,
+                ...eventfields
             }
         })
     } else {
@@ -249,7 +264,8 @@ const saveEvent = async (eventData:{eventname:string, eventdate:Date, venueid:nu
             data:{
                 eventdate,
                 eventname,
-                venueid
+                venueid,
+                ...eventfields
             }
         })
 

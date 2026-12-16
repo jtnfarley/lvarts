@@ -12,6 +12,9 @@ import { Spinner } from "../layout/Spinner";
 import AudioUploadLink from "../PostUi/AudioUploadLink";
 import AddEventLink from "../PostUi/AddEventLink";
 import EventFields from "./Fields/EventFields";
+import EventDetailsFields from "./Fields/EventDetailsFields";
+import { parseEventFields } from "@/lib/events/eventFields";
+import { isEmptyPost } from "@/lib/posts/emptyPost";
 import AudioFields from "./Fields/AudioFields";
 import { FeedRow } from "@/lib/models/initFeedRow";
 import { useFileUpload } from "./hooks/useFileUpload";
@@ -49,7 +52,19 @@ const PostValidation = z.object({
     eventdate: z.date().nullable().optional(),
     venuename: z.string().optional(),
     address: z.string().optional(),
+    // Set only by the venue search (no input), so it stays a number. If any field here fails,
+    // zod skips the required-field checks below and the form stops with no message shown.
     venueid: z.number().optional(),
+    // Prices are typed in dollars and sent as cents. parseEventFields checks all of these.
+    pricetype: z.string().optional(),
+    pricemindollars: z.string().optional(),
+    pricemaxdollars: z.string().optional(),
+    pricemin: z.number().nullable().optional(),
+    pricemax: z.number().nullable().optional(),
+    ticketurl: z.string().optional(),
+    soldout: z.boolean().optional(),
+    agepolicy: z.string().optional(),
+    genres: z.array(z.string()).optional(),
     trackname: z.string().optional(),
     artist: z.string().optional(),
     album: z.string().optional(),
@@ -65,7 +80,23 @@ const PostValidation = z.object({
             ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Artist name is required', path: ['artist'] });
         }
     }
+    if (data.posttype === 'event') {
+        const required = [
+            ['eventname', data.eventname?.trim(), 'Title is required'],
+            ['eventdate', data.eventdate, 'Date and time are required'],
+            ['venuename', data.venuename?.trim(), 'Venue is required'],
+            ['address', data.address?.trim(), 'Map address is required'],
+        ] as const;
+        for (const [path, value, message] of required) {
+            if (!value) ctx.addIssue({ code: z.ZodIssueCode.custom, message, path: [path] });
+        }
+    }
 });
+
+const centsToDollars = (cents: number | null | undefined) => cents == null ? '' : String(cents / 100);
+
+// Text that is not a number becomes NaN, which parseEventFields reports.
+const dollarsToCents = (dollars: string | undefined) => dollars?.trim() ? Math.round(Number(dollars) * 100) : null;
 
 const PostForm = ({ user, edited, savePost, post, onAudioFileSelected, addToRadio, allowTypeSwitch }: Props) => {
     const [clearEditor, setClearEditor] = useState(false);
@@ -95,6 +126,13 @@ const PostForm = ({ user, edited, savePost, post, onAudioFileSelected, addToRadi
         venuename: post?.venuename ?? '',
         address: post?.address ?? '',
         venueid: post?.venueid ?? undefined,
+        pricetype: post?.pricetype ?? '',
+        pricemindollars: centsToDollars(post?.pricemin),
+        pricemaxdollars: centsToDollars(post?.pricemax),
+        ticketurl: post?.ticketurl ?? '',
+        soldout: post?.soldout ?? false,
+        agepolicy: post?.agepolicy ?? '',
+        genres: post?.genres ?? [],
         trackname: post?.audio?.trackname ?? undefined,
         artist: post?.audio?.artist ?? undefined,
         album: post?.audio?.album ?? undefined,
@@ -103,7 +141,7 @@ const PostForm = ({ user, edited, savePost, post, onAudioFileSelected, addToRadi
         addToRadio,
     };
 
-    const { register, handleSubmit, setValue, control, reset, formState: { errors, isSubmitSuccessful } } = useForm<z.infer<typeof PostValidation>>({
+    const { register, handleSubmit, setValue, control, reset, formState: { errors } } = useForm<z.infer<typeof PostValidation>>({
         resolver: zodResolver(PostValidation),
         defaultValues,
     });
@@ -151,6 +189,26 @@ const PostForm = ({ user, edited, savePost, post, onAudioFileSelected, addToRadi
         values.venuename = normalizeOptionalValue(values.venuename);
         values.address = normalizeOptionalValue(values.address);
 
+        // Audio has its own required fields; savePost checks the uploaded mp3.
+        if (activeType !== 'audio' && isEmptyPost({ posttype: values.posttype, content: values.content, postfiles: images })) {
+            setUploadError('Write something or add an image.');
+            setIsSaving(false);
+            return;
+        }
+
+        // Checked here as well as on the server, before anything uploads, because a
+        // server action's error message does not reach the browser in production.
+        if (values.posttype === 'event') {
+            values.pricemin = dollarsToCents(values.pricemindollars);
+            values.pricemax = dollarsToCents(values.pricemaxdollars);
+            const checked = parseEventFields(values, { isNew: !post?.id });
+            if (!checked.ok) {
+                setUploadError(checked.error);
+                setIsSaving(false);
+                return;
+            }
+        }
+
         try {
             const uploadResult = await handleUpload(values);
             Object.assign(values, uploadResult);
@@ -193,11 +251,14 @@ const PostForm = ({ user, edited, savePost, post, onAudioFileSelected, addToRadi
     };
 
     useEffect(() => {
-        if (isSubmitSuccessful && !post?.id) {
-            reset(defaultValues);
+        // Only after a real save: react-hook-form also counts a submit that stopped on a
+        // validation or upload error as successful, which would wipe what the user typed.
+        if (saved && !post?.id) {
+            // Keep the tab the user is on; the defaults hold the type the form opened with.
+            reset({ ...defaultValues, posttype: activeType });
             resetVenueSearch();
         }
-    }, [isSubmitSuccessful, post?.id]);
+    }, [saved, post?.id]);
 
     useEffect(() => {
         const handleEditorUpdated = () => setClearEditor(false);
@@ -271,8 +332,11 @@ const PostForm = ({ user, edited, savePost, post, onAudioFileSelected, addToRadi
                         venueSuggestions={venueSuggestions}
                         isVenueSearching={isVenueSearching}
                         selectVenue={selectVenue}
+                        errors={errors}
                     />
                 }
+
+                {isScheduledPost && <EventDetailsFields register={register} control={control} isEdit={Boolean(post?.id)} />}
 
                 {activeType === 'audio'
                     ? <AudioFields register={register} control={control} setValue={setValue} setupTempFile={handleSetupTempFile} clearEditor={clearEditor} errors={errors} />

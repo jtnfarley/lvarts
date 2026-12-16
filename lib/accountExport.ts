@@ -106,6 +106,13 @@ export const buildAccountExport = async (userdetailsid: number) => {
                 name: post.events.eventname,
                 date: post.events.eventdate,
                 venue: post.events.venues?.venuename ?? null,
+                priceType: post.events.pricetype,
+                priceMinCents: post.events.pricemin,
+                priceMaxCents: post.events.pricemax,
+                ticketUrl: post.events.ticketurl,
+                soldOut: post.events.soldout,
+                agePolicy: post.events.agepolicy,
+                genres: post.events.genres,
             },
             audio: post.audiotracks.map((track) => ({
                 trackName: track.trackname,

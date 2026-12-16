@@ -31,6 +31,13 @@ export interface FeedRow {
     city: string | null
     state: string | null
     zipcode: string | null
+    pricetype: string | null
+    pricemin: number | null
+    pricemax: number | null
+    ticketurl: string | null
+    soldout: boolean | null
+    agepolicy: string | null
+    genres: string[] | null
     filetype: string | null
     filetypes: {
         filetype: string | null

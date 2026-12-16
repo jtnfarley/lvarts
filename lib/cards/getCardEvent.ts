@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/prisma';
 import imageUrl from '@/constants/imageUrl';
+import { priceAndAgeBadges } from '@/lib/events/eventFields';
 import { cleanText, SNIPPET_LENGTH, truncate, VENUE_LENGTH } from './text';
 
 export type CardEvent = {
@@ -11,6 +12,8 @@ export type CardEvent = {
 	town?: string;
 	snippet?: string;
 	imageUrl?: string;
+	// Price (or "Sold out") and age policy, when the event has them.
+	badges?: string[];
 };
 
 export type SkipReason = 'private only' | 'no title';
@@ -67,6 +70,7 @@ export const toCardEvent = (row: EventRow, includePrivate = false): CardEventRes
 			town: row.venues?.cities?.city || undefined,
 			snippet: postText ? truncate(postText, SNIPPET_LENGTH) : undefined,
 			imageUrl: publicPosts.map(postImageUrl).find(Boolean),
+			badges: priceAndAgeBadges(row),
 		},
 	};
 };

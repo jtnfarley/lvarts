@@ -16,8 +16,8 @@ const EventFields = (props: {
     isScheduledPost:boolean,
     venueSuggestions:Venue[],
     isVenueSearching:boolean,
-    selectVenue:Function
-
+    selectVenue:Function,
+    errors?:any
 }) => {
     const {
         register, 
@@ -30,21 +30,25 @@ const EventFields = (props: {
         isScheduledPost,
         venueSuggestions,
         isVenueSearching,
-        selectVenue 
+        selectVenue,
+        errors
     } = props;
+    const required = <span className="text-red-500"> *</span>;
+    const errorText = (field: string) => errors?.[field] && <p className="mt-1 text-xs text-red-500">{errors[field].message}</p>;
     return (
         <div>
             <div className="mb-4 grid gap-4 md:grid-cols-2 px-3">
                 <div>
-                    <div className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">Title</div>
+                    <div className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">Title{required}</div>
                     <input
                         {...register('eventname')}
                         type='text'
                         placeholder={`What's cookin'`}
                     />
+                    {errorText('eventname')}
                 </div>
                 <div>
-                    <div className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">Date & Time</div>
+                    <div className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">Date & Time{required}</div>
                     <Controller
                         control={control}
                         name='eventdate'
@@ -60,12 +64,13 @@ const EventFields = (props: {
                             />
                         )}
                     />
+                    {errorText('eventdate')}
                 </div>
             </div>
 
             <div className="mb-4 grid gap-4 md:grid-cols-2 px-3">
                 <div>
-                    <div className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">Venue</div>
+                    <div className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">Venue{required}</div>
                     <div className="relative">
                         <input
                             {...venuenameRegistration}
@@ -83,7 +88,6 @@ const EventFields = (props: {
                                 window.setTimeout(() => setIsVenueSearchOpen(false), 150);
                             }}
                         />
-                        <input type="hidden" {...register('venueid')} />
                         {isScheduledPost && isVenueSearchOpen && (venueSuggestions.length > 0 || isVenueSearching) &&
                             <div className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-gray-200 bg-white shadow-lg">
                                 {isVenueSearching &&
@@ -108,14 +112,16 @@ const EventFields = (props: {
                             </div>
                         }
                     </div>
+                    {errorText('venuename')}
                 </div>
                 <div>
-                    <div className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">Map Address</div>
+                    <div className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">Map Address{required}</div>
                     <input
                         {...register('address')}
                         type='text'
                         placeholder="123 Main St., Bethlehem, PA"
                     />
+                    {errorText('address')}
                 </div>
             </div>
         </div>

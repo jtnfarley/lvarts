@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import parse from 'html-react-parser';
 import createDOMPurify from 'dompurify';
 import PostTemplateTags from '../PostUi/PostTemplateTags';
+import EventBadges from './EventBadges';
 import { FeedRow } from '@/lib/models/initFeedRow';
 import imageUrl from '@/constants/imageUrl';
 
@@ -165,6 +166,7 @@ export default function EventContent(props:{post:FeedRow, googleMapsApiKey:strin
 						🕒 {eventTime}
 					</div>
 				}
+				<EventBadges post={post}/>
 				{cleanContent &&
 					<div className='text-sm font-normal'>{parse(cleanContent)}</div>
 				}

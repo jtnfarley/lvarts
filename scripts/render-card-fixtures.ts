@@ -35,6 +35,8 @@ const longTitle =
 	'The Lehigh Valley Spring Arts Showcase and Community Celebration of Local Painters, Poets and Musicians Together';
 
 const buildEventFixtures = async (): Promise<Record<string, CardEvent>> => ({
+	'badges-no-image': { ...base, badges: ['$10 to $15', '21+'] },
+	'badges-long-title-with-image': { ...base, title: longTitle, badges: ['Pay what you can', 'All ages'], imageUrl: await samplePhoto(1600, 900, 'PHOTO') },
 	'short-title-10-chars': { ...base, title: 'Open Mic!!' },
 	'long-title-120-chars-no-image': { ...base, title: longTitle.slice(0, 120) },
 	'emoji-title': { ...base, title: cleanText('🎷 Jazz Night 🎉 with the Quartet 🎶') },

@@ -83,6 +83,14 @@ model events {
   venueid   Int?
   venues    venues?   @relation(fields: [venueid], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "venueFK")
   posts     posts[]
+  // Null on events created before these fields existed, and on imported events. Prices are cents.
+  pricetype String?   @db.VarChar
+  pricemin  Int?
+  pricemax  Int?
+  ticketurl String?   @db.VarChar
+  soldout   Boolean   @default(false)
+  agepolicy String?   @db.VarChar
+  genres    String[]  @default([])
 }
 
 model filetypes {

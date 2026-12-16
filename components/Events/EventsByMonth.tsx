@@ -29,12 +29,12 @@ function groupByMonth(events: FeedRow[]): MonthBucket[] {
 	return buckets;
 }
 
-export default function EventsByMonth(props:{events:FeedRow[]}) {
+export default function EventsByMonth(props:{events:FeedRow[], emptyMessage?:string}) {
 	const months = groupByMonth(props.events);
 	const eventCount = months.reduce((total, month) => total + month.events.length, 0);
 
 	if (months.length === 0) {
-		return <div>No upcoming events.</div>;
+		return <div>{props.emptyMessage ?? 'No upcoming events.'}</div>;
 	}
 
 	return (

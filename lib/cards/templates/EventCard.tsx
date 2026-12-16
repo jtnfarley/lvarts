@@ -44,6 +44,15 @@ function VenueLine({ event, size }: { event: CardEvent; size: number }) {
 	);
 }
 
+function Badges({ event, size }: { event: CardEvent; size: number }) {
+	if (!event.badges?.length) return null;
+	return (
+		<div style={{ display: 'flex', fontFamily: fonts.body, fontSize: size, fontWeight: 700, color: colors.ink, marginTop: 10 }}>
+			{event.badges.join(' · ')}
+		</div>
+	);
+}
+
 function WithImage({ event, image, logoUrl }: EventCardProps & { image: PreparedImage }) {
 	const title = titleStyle(event.title, true);
 	return (
@@ -97,6 +106,7 @@ function WithImage({ event, image, logoUrl }: EventCardProps & { image: Prepared
 					{title.text}
 				</div>
 				<VenueLine event={event} size={32} />
+				<Badges event={event} size={28} />
 			</div>
 			<Footer event={event} logoUrl={logoUrl} />
 		</div>
@@ -146,6 +156,7 @@ function WithoutImage({ event, logoUrl }: Omit<EventCardProps, 'image'>) {
 					{title.text}
 				</div>
 				<VenueLine event={event} size={36} />
+				<Badges event={event} size={32} />
 				{event.snippet && (
 					<div style={{ display: 'flex', fontFamily: fonts.body, fontSize: 30, lineHeight: 1.35, color: colors.ink, marginTop: 28 }}>
 						{event.snippet}

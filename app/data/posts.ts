@@ -13,6 +13,9 @@ import { claimAiUse, type UsageRules } from '@/lib/aiUsage';
 import { canModifyPost } from '@/lib/auth/canModifyPost';
 import { isLoggedIn } from './currentUser';
 import { notBlockedByViewer } from '@/lib/blocks';
+import { eventBasicsError, parseEventFields } from '@/lib/events/eventFields';
+import { isEmptyPost } from '@/lib/posts/emptyPost';
+import { eventFilterSql, parseEventFilters, type EventFilters } from '@/lib/events/eventFilters';
 
 const parentPostJoin = Prisma.sql`
     LEFT JOIN LATERAL (
@@ -96,6 +99,13 @@ const feedRowSelect = Prisma.sql`
         CASE WHEN pt.posttype = 'event' THEN v.id END AS venueid,
         CASE WHEN pt.posttype = 'event' THEN v.venuename END AS venuename,
         CASE WHEN pt.posttype = 'event' THEN v.address END AS address,
+        CASE WHEN pt.posttype = 'event' THEN e.pricetype END AS pricetype,
+        CASE WHEN pt.posttype = 'event' THEN e.pricemin END AS pricemin,
+        CASE WHEN pt.posttype = 'event' THEN e.pricemax END AS pricemax,
+        CASE WHEN pt.posttype = 'event' THEN e.ticketurl END AS ticketurl,
+        CASE WHEN pt.posttype = 'event' THEN e.soldout END AS soldout,
+        CASE WHEN pt.posttype = 'event' THEN e.agepolicy END AS agepolicy,
+        CASE WHEN pt.posttype = 'event' THEN e.genres END AS genres,
         --CASE WHEN pt.posttype = 'event' THEN c.city END AS city,
         --CASE WHEN pt.posttype = 'event' THEN s.stateabbr END AS state,
         --CASE WHEN pt.posttype = 'event' THEN z.zipcode END AS zipcode,
@@ -270,7 +280,8 @@ export const getUserPosts = async (userdetailsid:number, offset:number = 0):Prom
     )
 }
 
-export const getEvents = async ():Promise<FeedRow[]> => {
+export const getEvents = async (filters:EventFilters = {}):Promise<FeedRow[]> => {
+    const conditions = eventFilterSql(parseEventFilters(filters))
     const viewerId = await viewerUserdetailsId()
 
     return await prisma.$queryRaw<FeedRow[]>(
@@ -283,7 +294,7 @@ export const getEvents = async ():Promise<FeedRow[]> => {
                             ON p.eventid = ev.id
                     `,
                     Prisma.sql`
-                    where ev.eventdate >= now()`,
+                    where ev.eventdate >= now() ${conditions}`,
                     false,
                     viewerId
                 )
@@ -471,6 +482,15 @@ export const savePost = async (postData:any) => {
         throw new Error('Invalid file name')
     }
 
+    // Only validated values reach the event row; anything the browser sent as `eventfields` is replaced.
+    const isEvent = postData?.posttype === 'event'
+    const basicsError = isEvent ? eventBasicsError(postData) : undefined
+    if (basicsError) throw new Error(basicsError)
+    if (isEmptyPost(postData)) throw new Error('Write something or add an image')
+
+    const parsedEvent = isEvent ? parseEventFields(postData, { isNew: postData.id === undefined }) : undefined
+    if (parsedEvent && !parsedEvent.ok) throw new Error(parsedEvent.error)
+
     if (postData?.posttype === 'comment' && !admin) {
         await assertCanCommentOn(postData.parentPostId)
     }
@@ -480,7 +500,7 @@ export const savePost = async (postData:any) => {
         if (!claim.ok) throw new Error('You are posting too fast. Please try again later.')
     }
 
-    return saveTrustedPost({ ...postData, userdetailsid, eventid, ...(needsReview && { privatepost: true }) })
+    return saveTrustedPost({ ...postData, userdetailsid, eventid, eventfields: parsedEvent?.fields, ...(needsReview && { privatepost: true }) })
 }
 
 // Not AI spending, but the same counter works for any per-user daily cap.
