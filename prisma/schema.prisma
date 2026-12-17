@@ -163,6 +163,9 @@ model posts {
   eventid                                            Int?
   postfiletypeid                                     Int?
   isgalleryfile                                      Boolean?         @default(false)
+  // Posted as this page by one of its managers; the usertoposts author stays the member.
+  pageid                                             Int?
+  pages                                              pages?           @relation(fields: [pageid], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "posts_pageFK")
   audiotracks                                        audiotracks[]
   commentstopost_commentstopost_commentpostidToposts commentstopost[] @relation("commentstopost_commentpostidToposts")
   commentstopost_commentstopost_postidToposts        commentstopost[] @relation("commentstopost_postidToposts")
@@ -176,6 +179,7 @@ model posts {
   postimages                                         postimages[]
 
   @@index([postfile], map: "postfile_IX")
+  @@index([pageid], map: "posts_pageid_IX")
 }
 
 model posttypes {
@@ -244,6 +248,7 @@ model reports {
   reporteruserdetailsid Int
   postid                Int?
   reporteduserdetailsid Int?
+  pageid                Int?
   reason                String       @db.VarChar
   details               String?      @db.VarChar
   status                String       @default("open") @db.VarChar
@@ -252,9 +257,11 @@ model reports {
   reporter              userdetails  @relation("reports_reporter", fields: [reporteruserdetailsid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "reports_reporterFK")
   reporteduser          userdetails? @relation("reports_reported", fields: [reporteduserdetailsid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "reports_reporteduserFK")
   posts                 posts?       @relation(fields: [postid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "reports_postFK")
+  pages                 pages?       @relation(fields: [pageid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "reports_pageFK")
 
   @@unique([reporteruserdetailsid, postid], map: "reports_reporter_post_unique")
   @@unique([reporteruserdetailsid, reporteduserdetailsid], map: "reports_reporter_user_unique")
+  @@unique([reporteruserdetailsid, pageid], map: "reports_reporter_page_unique")
   @@index([status, createdat], map: "reports_status_createdat_IX")
 }
 
@@ -326,6 +333,7 @@ model userdetails {
   eventrsvps                                                                   eventrsvps[]
   pagescreated                                                                 pages[]                @relation("pages_createdby")
   pagemanagers                                                                 pagemanagers[]
+  pagefollows                                                                  pagefollows[]
 
   @@index([displayname, handle], map: "name_IX")
 }
@@ -440,6 +448,21 @@ model pages {
   venues                 venues?        @relation(fields: [venueid], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "pages_venueFK")
   createdby              userdetails?   @relation("pages_createdby", fields: [createdbyuserdetailsid], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "pages_createdbyFK")
   pagemanagers           pagemanagers[]
+  pagefollows            pagefollows[]
+  posts                  posts[]
+  reports                reports[]
+}
+
+model pagefollows {
+  id            Int         @id @default(autoincrement())
+  pageid        Int
+  userdetailsid Int
+  createdat     DateTime    @default(now()) @db.Timestamptz(6)
+  pages         pages       @relation(fields: [pageid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "pagefollows_pageFK")
+  userdetails   userdetails @relation(fields: [userdetailsid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "pagefollows_userdetailsFK")
+
+  @@unique([pageid, userdetailsid], map: "pagefollows_page_user_unique")
+  @@index([userdetailsid], map: "pagefollows_userdetailsid_IX")
 }
 
 // Who runs a page. role is 'owner' (exactly one per claimed page) or 'manager'.

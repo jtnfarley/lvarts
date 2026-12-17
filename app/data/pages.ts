@@ -20,6 +20,14 @@ export const getPagesManagedBy = async (userdetailsid: number): Promise<ManagedP
 	return rows.map((row) => ({ ...row.pages, role: row.role }));
 };
 
+export const getPageFollowState = async (pageId: number, viewerId?: number): Promise<{ followers: number; isFollowing: boolean }> => {
+	const [followers, own] = await Promise.all([
+		prisma.pagefollows.count({ where: { pageid: pageId } }),
+		viewerId ? prisma.pagefollows.findUnique({ where: { pageid_userdetailsid: { pageid: pageId, userdetailsid: viewerId } }, select: { id: true } }) : null,
+	]);
+	return { followers, isFollowing: Boolean(own) };
+};
+
 export type PageManager = { userdetailsid: number; role: string; handle: string | null; displayname: string | null; avatar: string | null; userdir: string | null };
 
 // The owner first, then managers in the order they were added.

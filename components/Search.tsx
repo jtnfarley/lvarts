@@ -5,22 +5,25 @@ import {APIProvider} from '@vis.gl/react-google-maps';
 import User from '@/lib/models/user';
 import PostUi from '@/components/PostUi/PostUi';
 import ProfileResults from '@/components/ProfileResults';
+import PageResults from '@/components/PageResults';
 import { cn } from '@/lib/utils';
 import type { FeedRow } from '@/lib/models/initFeedRow';
 import type { ProfileResult } from '@/lib/searchProfiles';
+import type { PageResult } from '@/lib/searchPages';
 
 // The feed query returns at most one page, so a full page means "there may be more".
 const POSTS_PAGE_SIZE = 20;
 
-export type SearchTab = 'posts' | 'profiles';
+export type SearchTab = 'posts' | 'profiles' | 'pages';
 
-export default function Search(props:{query:string, tab:SearchTab, user:User, posts:FeedRow[], profiles:ProfileResult[], googleMapsApiKey:string}) {
-    const {query, tab, user, posts, profiles, googleMapsApiKey} = props;
+export default function Search(props:{query:string, tab:SearchTab, user:User, posts:FeedRow[], profiles:ProfileResult[], pages:PageResult[], googleMapsApiKey:string}) {
+    const {query, tab, user, posts, profiles, pages, googleMapsApiKey} = props;
     const searchPath = `/search/${encodeURIComponent(query)}`;
 
     const tabs = [
         { key: 'posts', label: 'Posts', count: `${posts.length}${posts.length >= POSTS_PAGE_SIZE ? '+' : ''}`, href: `${searchPath}?tab=posts` },
         { key: 'profiles', label: 'Profiles', count: `${profiles.length}`, href: `${searchPath}?tab=profiles` },
+        { key: 'pages', label: 'Pages', count: `${pages.length}`, href: `${searchPath}?tab=pages` },
     ] as const;
 
     return (
@@ -62,6 +65,12 @@ export default function Search(props:{query:string, tab:SearchTab, user:User, po
                     profiles.length > 0
                         ? <ProfileResults profiles={profiles} user={user} />
                         : <p className="lvartsmusic-card px-4 py-6 text-center text-lvartsmusic-muted">No profiles match &ldquo;{query}&rdquo;.</p>
+                )}
+
+                {tab === 'pages' && (
+                    pages.length > 0
+                        ? <PageResults pages={pages} />
+                        : <p className="lvartsmusic-card px-4 py-6 text-center text-lvartsmusic-muted">No pages match &ldquo;{query}&rdquo;.</p>
                 )}
             </div>
         </APIProvider>

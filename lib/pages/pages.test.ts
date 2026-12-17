@@ -4,6 +4,8 @@ import { pageFolder, pageIdFromFolder } from '../userdir';
 import { parsePageFields, readPageLinks } from './pageFields';
 import { hasPageRole } from './pageRoles';
 import { pageHandleBase } from './pageTypes';
+import { allowedPostPageId } from './postAsPage';
+import { reportInputSchema } from '../reports';
 
 test('canManagePage role matrix', () => {
 	const cases: [string | null | undefined, boolean, boolean][] = [
@@ -83,4 +85,20 @@ test('a page handle comes from its name', () => {
 	assert.equal(pageHandleBase('★★★'), 'page');
 	assert.equal(pageHandleBase('A very long band name that keeps going on'), 'a_very_long_band_name_that_kee');
 	assert.equal(pageHandleBase('Café Lounge -'), 'caf_lounge');
+});
+
+test('a post keeps a page only if the member manages it', async () => {
+	const manages = async (pageId: number) => pageId === 7;
+	assert.equal(await allowedPostPageId(7, undefined, manages), 7);
+	assert.equal(await allowedPostPageId(8, undefined, manages), null, 'foreign page on a new post');
+	assert.equal(await allowedPostPageId(8, 9, manages), 9, 'foreign page on an edit keeps the post’s page');
+	assert.equal(await allowedPostPageId(9, 9, manages), 9, 'a former manager can still edit the page’s post');
+	assert.equal(await allowedPostPageId(null, 9, manages), null, 'switching back to posting as yourself');
+	for (const bad of ['7', 7.5, -7, 0]) assert.equal(await allowedPostPageId(bad, undefined, manages), null, String(bad));
+});
+
+test('a report names exactly one post, user or page', () => {
+	assert.ok(reportInputSchema.safeParse({ pageid: 3, reason: 'spam' }).success);
+	assert.ok(!reportInputSchema.safeParse({ pageid: 3, postid: 4, reason: 'spam' }).success);
+	assert.ok(!reportInputSchema.safeParse({ reason: 'spam' }).success);
 });

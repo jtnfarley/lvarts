@@ -4,6 +4,7 @@ import User from '@/lib/models/user';
 
 import { BiUserPlus } from "react-icons/bi";
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { followUser, unfollowUser } from '@/app/actions/user';
 import { useFollowsStore } from '@/stores/follows-store';
@@ -57,6 +58,16 @@ export default function Follow(props:{followinguserdetailsid:number, user:User})
 			setIsFollowing(true)
 		}
 	}, [following])
+
+	if (!user?.userdetails?.id) {
+		return (
+			<div className='flex shrink-0 justify-end'>
+				<Link href='/' title='Sign in to follow' className="lvartsmusic-pill-accent flex items-center gap-1.5 px-3.5 py-1.5">
+					<BiUserPlus /> Follow
+				</Link>
+			</div>
+		)
+	}
 
     return (
 		<div className='flex shrink-0 justify-end'>

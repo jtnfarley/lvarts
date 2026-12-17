@@ -18,7 +18,7 @@ export type ProfileResult = {
 export const PROFILE_RESULT_LIMIT = 50;
 
 // Handles contain "_", which ILIKE treats as a wildcard unless it is escaped.
-const escapeLike = (text: string) => text.replace(/[\\%_]/g, (character) => `\\${character}`);
+export const escapeLike = (text: string) => text.replace(/[\\%_]/g, (character) => `\\${character}`);
 
 export const searchProfiles = async (queryString: string, limit = PROFILE_RESULT_LIMIT): Promise<ProfileResult[]> => {
     const term = queryString.trim().replace(/^[@#]+/, '');

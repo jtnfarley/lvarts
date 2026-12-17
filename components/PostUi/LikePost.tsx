@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { likePost, unlikePost } from "@/app/actions/posts";
@@ -46,6 +47,18 @@ export default function LikePost(props:{postData:FeedRow, user:User, currentUser
 	useEffect(() => {
 		setUserPostLikes();
 	}, [postids, post])
+
+	// Signed out, the heart leads to sign-in (the home page).
+	if (!userdetails?.id) {
+		return (
+			<Link href='/' title='Sign in to like this post' className='group flex items-center gap-2 text-lvartsmusic-muted transition-colors hover:text-rose-500'>
+				<span className='rounded-full p-2 transition-colors group-hover:bg-rose-500/10'>
+					<BiHeart className="h-4.5 w-4.5" />
+				</span>
+				<span className='text-sm'>{postLikeCount}</span>
+			</Link>
+		)
+	}
 
     return (
 		<button

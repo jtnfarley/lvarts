@@ -19,7 +19,7 @@ export default function PostActions(props:{postData:FeedRow, user:User, currentU
 		<div className='flex items-center justify-between'>
 			<div className='flex items-center gap-6'>
 				<LikePost postData={post} user={user} currentUserPost={currentUserPost}/>
-				<CommentButton postData={post}/>
+				<CommentButton postData={post} signedIn={Boolean(user?.userdetails?.id)}/>
 			</div>
 			{
 				currentUserPost &&

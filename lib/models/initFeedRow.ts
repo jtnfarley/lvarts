@@ -24,6 +24,14 @@ export interface FeedRow {
         biohtml: string | null
         biolexical: string | null
     }
+    // Set when the post was made as a page; userdetails is still the member who wrote it.
+    page: {
+        id: number
+        handle: string
+        name: string
+        avatar: string | null
+        verified: boolean
+    } | null
     eventid: number | null
     eventname: string | null
     eventdate: Date | null

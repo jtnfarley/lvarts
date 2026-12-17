@@ -5,10 +5,12 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '@/prisma';
 import { isLoggedIn } from '@/app/data/currentUser';
 import { generatePageHandle } from '@/app/data/handles';
+import { getPagesManagedBy } from '@/app/data/pages';
 import { claimAiUse, releaseAiUse, type UsageRules } from '@/lib/aiUsage';
 import { canManagePage } from '@/lib/auth/canManagePage';
 import { hasBlockBetween } from '@/lib/blocks';
-import { deleteUserDirectory, deleteUserFile, isSafeFilename } from '@/lib/bunny';
+import { deleteUserFile, isSafeFilename } from '@/lib/bunny';
+import { deletePageAndFolder } from '@/lib/pages/deletePage';
 import { normalizeHandle } from '@/lib/handles';
 import { parsePageFields } from '@/lib/pages/pageFields';
 import { MAX_PAGE_MANAGERS } from '@/lib/pages/pageRoles';
@@ -118,14 +120,7 @@ export const deletePage = async (pageId: unknown): Promise<Result> => {
 		return { ok: false, error: 'Only the page owner can delete it.' };
 	}
 
-	await prisma.pages.delete({ where: { id: pageId } });
-	after(async () => {
-		try {
-			await deleteUserDirectory(pageFolder(pageId));
-		} catch (error) {
-			console.error(`Could not delete the folder of page ${pageId}`, error);
-		}
-	});
+	await deletePageAndFolder(pageId);
 	return { ok: true };
 };
 
@@ -166,6 +161,31 @@ export const removePageManager = async (pageId: unknown, managerId: unknown): Pr
 	const removed = await prisma.pagemanagers.deleteMany({ where: { pageid: pageId, userdetailsid: managerId, role: 'manager' } });
 	if (!removed.count) return { ok: false, error: 'That member is not a manager of this page.' };
 	return { ok: true };
+};
+
+// Any signed-in member can follow any page. A page is not a person, so blocks don't apply.
+export const setPageFollow = async (pageId: unknown, follow: unknown): Promise<Result> => {
+	const userdetailsid = await sessionUserdetailsId();
+	if (!userdetailsid) return { ok: false, error: 'Please sign in first.' };
+	if (!isId(pageId) || typeof follow !== 'boolean') return { ok: false, error: 'You can’t do that.' };
+
+	if (!follow) {
+		await prisma.pagefollows.deleteMany({ where: { pageid: pageId, userdetailsid } });
+		return { ok: true };
+	}
+	if (!(await prisma.pages.findUnique({ where: { id: pageId }, select: { id: true } }))) {
+		return { ok: false, error: 'That page was not found.' };
+	}
+	await prisma.pagefollows.createMany({ data: [{ pageid: pageId, userdetailsid }], skipDuplicates: true });
+	return { ok: true };
+};
+
+// The pages the signed-in member can post as, for the post form's "Post as" picker.
+export const getMyPostingPages = async (): Promise<{ id: number; name: string }[]> => {
+	const userdetailsid = await sessionUserdetailsId();
+	if (!userdetailsid) return [];
+	const pages = await getPagesManagedBy(userdetailsid);
+	return pages.map((page) => ({ id: page.id, name: page.name }));
 };
 
 // The new owner must already be a manager; the old owner stays on as a manager.

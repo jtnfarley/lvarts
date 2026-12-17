@@ -23,6 +23,7 @@ import { useAIIfy } from "./hooks/useAIIfy";
 import PostTypeSelector from "./PostTypeSelector";
 import ImageStrip from "./ImageStrip";
 import { BiSolidMagicWand } from "react-icons/bi";
+import { getMyPostingPages } from "@/app/actions/pages";
 
 interface Props {
     savePost: Function,
@@ -48,6 +49,8 @@ const PostValidation = z.object({
     postfiletype: z.string().optional(),
     postfileObj: z.any().optional(),
     eventid: z.number().optional(),
+    // null posts as the member; savePost keeps a page only if the member manages it.
+    pageid: z.number().nullable().optional(),
     eventname: z.string().optional(),
     eventdate: z.date().nullable().optional(),
     venuename: z.string().optional(),
@@ -121,6 +124,7 @@ const PostForm = ({ user, edited, savePost, post, onAudioFileSelected, addToRadi
         id: post?.id ?? undefined,
         content: post?.lexical ?? "",
         eventid: post?.eventid ?? undefined,
+        pageid: post?.page?.id ?? null,
         eventname: post?.eventname ?? '',
         eventdate: post?.eventdate ?? undefined,
         venuename: post?.venuename ?? '',
@@ -141,7 +145,7 @@ const PostForm = ({ user, edited, savePost, post, onAudioFileSelected, addToRadi
         addToRadio,
     };
 
-    const { register, handleSubmit, setValue, control, reset, formState: { errors } } = useForm<z.infer<typeof PostValidation>>({
+    const { register, handleSubmit, setValue, getValues, control, reset, formState: { errors } } = useForm<z.infer<typeof PostValidation>>({
         resolver: zodResolver(PostValidation),
         defaultValues,
     });
@@ -152,6 +156,17 @@ const PostForm = ({ user, edited, savePost, post, onAudioFileSelected, addToRadi
         useVenueSearch(isScheduledPost, post?.venuename ?? '', setValue);
 
     const { isAIIfied, showTones, setShowTones, boringAdjectives, aiIfy, resetPost } = useAIIfy(setIsSaving);
+
+    // Pages the member can post as; comments are always posted as the member.
+    const [postingPages, setPostingPages] = useState<{ id: number, name: string }[]>([]);
+    useEffect(() => {
+        if (parentPostId) return;
+        let cancelled = false;
+        getMyPostingPages()
+            .then((pages) => { if (!cancelled) setPostingPages(pages); })
+            .catch((error) => console.error('Could not load your pages', error));
+        return () => { cancelled = true; };
+    }, [parentPostId]);
 
     const handleTypeChange = (type: string) => {
         setActiveType(type);
@@ -255,7 +270,7 @@ const PostForm = ({ user, edited, savePost, post, onAudioFileSelected, addToRadi
         // validation or upload error as successful, which would wipe what the user typed.
         if (saved && !post?.id) {
             // Keep the tab the user is on; the defaults hold the type the form opened with.
-            reset({ ...defaultValues, posttype: activeType });
+            reset({ ...defaultValues, posttype: activeType, pageid: getValues('pageid') });
             resetVenueSearch();
         }
     }, [saved, post?.id]);
@@ -416,6 +431,25 @@ const PostForm = ({ user, edited, savePost, post, onAudioFileSelected, addToRadi
                         )}
                     </div>
                     <div className="flex items-center shrink-0">
+                        {postingPages.length > 0 &&
+                            <Controller
+                                control={control}
+                                name='pageid'
+                                render={({ field }) => (
+                                    <label className="me-2 flex items-center gap-1 text-xs text-gray-500">
+                                        Post as
+                                        <select
+                                            value={field.value ?? ''}
+                                            onChange={(event) => field.onChange(event.target.value ? Number(event.target.value) : null)}
+                                            className="max-w-40 rounded-full border border-gray-300 px-2 py-1 text-xs"
+                                        >
+                                            <option value=''>Me (@{user.userdetails?.handle})</option>
+                                            {postingPages.map((page) => <option key={page.id} value={page.id}>{page.name}</option>)}
+                                        </select>
+                                    </label>
+                                )}
+                            />
+                        }
                         {isSaving && <div className="me-2"><Spinner /></div>}
 
                         {saved && (

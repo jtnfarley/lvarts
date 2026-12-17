@@ -6,15 +6,17 @@ import { MEDIUMS } from '@/constants/mediums';
 import { readPageLinks } from '@/lib/pages/pageFields';
 import { isPageType, PAGE_TYPES, pageImageUrl } from '@/lib/pages/pageTypes';
 import type { getPageByHandle } from '@/app/data/pages';
+import ReportButton from '@/components/PostUi/ReportButton';
+import PageFollowButton from './PageFollowButton';
 
 type Page = NonNullable<Awaited<ReturnType<typeof getPageByHandle>>>;
 
 const tagLabel = (tag: string): string | undefined =>
 	(Object.hasOwn(GENRES, tag) ? GENRES[tag as keyof typeof GENRES] : undefined) ?? (Object.hasOwn(MEDIUMS, tag) ? MEDIUMS[tag as keyof typeof MEDIUMS] : undefined);
 
-// The public header of a page. Posts, gigs and followers come with later phases.
-export default function PageProfile(props: { page: Page, canManage: boolean }) {
-	const { page, canManage } = props;
+// The public header of a page; its posts and events are listed below it by the route.
+export default function PageProfile(props: { page: Page, canManage: boolean, signedIn: boolean, follow: { followers: number, isFollowing: boolean } }) {
+	const { page, canManage, signedIn, follow } = props;
 	const banner = pageImageUrl(page.id, page.banner);
 	const tags = [...page.genres, ...page.mediums].flatMap((tag) => tagLabel(tag) ?? []);
 	const links = readPageLinks(page.links);
@@ -46,6 +48,7 @@ export default function PageProfile(props: { page: Page, canManage: boolean }) {
 						@{page.handle} · {isPageType(page.type) ? PAGE_TYPES[page.type] : 'Page'}{page.homearea && ` · ${page.homearea}`}
 					</p>
 				</div>
+				<PageFollowButton pageId={page.id} signedIn={signedIn} isFollowing={follow.isFollowing} followers={follow.followers}/>
 				{page.bio && <p className='whitespace-pre-line'>{page.bio}</p>}
 				{tags.length > 0 &&
 					<div className='flex flex-wrap gap-2 text-xs'>
@@ -66,6 +69,7 @@ export default function PageProfile(props: { page: Page, canManage: boolean }) {
 					</div>
 				}
 				{!page.claimed && <p className='text-sm text-lvartsmusic-muted'>Nobody manages this page yet.</p>}
+				{signedIn && !canManage && <div><ReportButton target={{ pageid: page.id }} variant='text'/></div>}
 			</div>
 		</article>
 	);

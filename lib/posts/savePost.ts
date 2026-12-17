@@ -37,6 +37,10 @@ export const saveTrustedPost = async (postData:any) => {
 
     let {venueid, eventid} = postData
 
+    // Checked by the guarded savePost. The bots and the importer leave it out, which keeps
+    // whatever page an edited post already has.
+    const pageid: number | null | undefined = postData.pageid
+
     // Already validated by the caller; the bots and the importer leave it out.
     const eventfields: EventFieldValues | undefined = postData.eventfields
 
@@ -115,7 +119,8 @@ export const saveTrustedPost = async (postData:any) => {
         eventid: (eventid) ? eventid : null,
         postfiletypeid: (postfiletypeid?.id) ? postfiletypeid.id : null,
         postfile: cover,
-        isgalleryfile
+        isgalleryfile,
+        ...(pageid !== undefined && { pageid })
     }
 
     let post;

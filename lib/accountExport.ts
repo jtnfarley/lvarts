@@ -23,7 +23,7 @@ export const buildAccountExport = async (userdetailsid: number) => {
 
     const handleSelect = { select: { handle: true } } as const;
 
-    const [posts, likes, following, followers, blocks, notifications, boosts, reports, deviceCount, settings, aiRequests, rsvps, pagesManaged] =
+    const [posts, likes, following, followers, blocks, notifications, boosts, reports, deviceCount, settings, aiRequests, rsvps, pagesManaged, pagesFollowed] =
         await Promise.all([
             prisma.posts.findMany({
                 where: { id: { in: authored.map((row) => row.postid) } },
@@ -83,6 +83,11 @@ export const buildAccountExport = async (userdetailsid: number) => {
                 orderBy: { createdat: 'asc' },
                 include: { pages: { select: { handle: true, name: true, type: true } } },
             }),
+            prisma.pagefollows.findMany({
+                where: { userdetailsid },
+                orderBy: { createdat: 'asc' },
+                include: { pages: { select: { handle: true, name: true } } },
+            }),
         ]);
 
     return {
@@ -112,6 +117,7 @@ export const buildAccountExport = async (userdetailsid: number) => {
             fileUrl: fileUrl(details.userdir, post.postfile),
             extraImageUrls: post.postimages.map((image) => fileUrl(details.userdir, image.filename)),
             inGallery: post.isgalleryfile,
+            postedAsPageId: post.pageid,
             repliedToPostId: post.commentstopost_commentstopost_commentpostidToposts[0]?.postid ?? null,
             event: post.events && {
                 name: post.events.eventname,
@@ -188,6 +194,7 @@ export const buildAccountExport = async (userdetailsid: number) => {
             role: row.role,
             since: row.createdat,
         })),
+        pagesFollowed: pagesFollowed.map((row) => ({ handle: row.pages.handle, name: row.pages.name, since: row.createdat })),
         aiRequests: aiRequests.map((request) => ({ kind: request.kind, createdAt: request.createdat })),
     };
 };

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { stripHtml, truncate } from '@/lib/cards/text';
 import { REPORT_REASONS } from '@/lib/reports';
-import { closeReport, deleteReportedPost, deleteReportedUser } from './actions';
+import { closeReport, deleteReportedPage, deleteReportedPost, deleteReportedUser } from './actions';
 import { getReports, type AdminReport } from './data';
 
 export const dynamic = 'force-dynamic';
@@ -44,7 +44,25 @@ function Target({ report }: { report: AdminReport }) {
 		);
 	}
 
+	if (report.pages) {
+		return (
+			<div className="rounded border bg-neutral-50 p-3 text-sm">
+				<strong>Page</strong> {report.pages.name} (@{report.pages.handle}) ·{' '}
+				<Link href={`/p/${report.pages.handle}`} target="_blank" className="link">
+					Open
+				</Link>
+			</div>
+		);
+	}
+
 	return <div className="rounded border bg-neutral-50 p-3 text-sm">The reported content has been removed.</div>;
+}
+
+function closedTargetLabel(report: AdminReport): string {
+	if (report.posts) return `post ${report.posts.id}`;
+	if (report.reporteduser) return personLabel(report.reporteduser);
+	if (report.pages) return `page @${report.pages.handle}`;
+	return 'content removed';
 }
 
 function OpenReport({ report }: { report: AdminReport }) {
@@ -73,6 +91,16 @@ function OpenReport({ report }: { report: AdminReport }) {
 					<form action={deleteReportedPost.bind(null, report.id)}>
 						<button type="submit" className="rounded border border-red-600 px-3 py-1.5 text-sm text-red-700">
 							Delete post
+						</button>
+					</form>
+				)}
+				{report.pages && (
+					<form action={deleteReportedPage.bind(null, report.id)} className="flex items-center gap-2">
+						<label className="flex items-center gap-1 text-sm">
+							<input type="checkbox" required /> Permanently delete this page
+						</label>
+						<button type="submit" className="rounded border border-red-600 px-3 py-1.5 text-sm text-red-700">
+							Delete page
 						</button>
 					</form>
 				)}
@@ -120,7 +148,7 @@ export default async function ReportsPage() {
 						{closed.map((report) => (
 							<li key={report.id} className="rounded border bg-white p-3">
 								<span className="font-medium">{report.status}</span> · {reasonLabel(report.reason)} ·{' '}
-								{report.posts ? `post ${report.posts.id}` : report.reporteduser ? personLabel(report.reporteduser) : 'content removed'}
+								{closedTargetLabel(report)}
 							</li>
 						))}
 					</ul>

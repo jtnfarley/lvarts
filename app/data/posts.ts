@@ -17,6 +17,8 @@ import { eventBasicsError, parseEventFields } from '@/lib/events/eventFields';
 import { isEmptyPost } from '@/lib/posts/emptyPost';
 import { rsvpSummarySelect } from '@/lib/events/rsvp';
 import { eventFilterSql, parseEventFilters, type EventFilters } from '@/lib/events/eventFilters';
+import { canManagePage } from '@/lib/auth/canManagePage';
+import { allowedPostPageId } from '@/lib/pages/postAsPage';
 
 const parentPostJoin = Prisma.sql`
     LEFT JOIN LATERAL (
@@ -94,6 +96,13 @@ const feedRowSelect = (viewerId?: number) => Prisma.sql`
             'biohtml', ud.biohtml,
             'biolexical', ud.biolexical
         ) AS userdetails,
+        CASE WHEN pg.id IS NOT NULL THEN json_build_object(
+            'id', pg.id,
+            'handle', pg.handle,
+            'name', pg.name,
+            'avatar', pg.avatar,
+            'verified', pg.verified
+        ) END AS page,
         CASE WHEN pt.posttype = 'event' THEN e.id END AS eventid,
         CASE WHEN pt.posttype = 'event' THEN e.eventname END AS eventname,
         CASE WHEN pt.posttype = 'event' THEN e.eventdate END AS eventdate,
@@ -138,6 +147,8 @@ const feedRowSharedJoins = (includePrivate: boolean, viewerId?: number) => Prism
         ON v.id = e.venueid
     LEFT JOIN audiotracks at
         ON at.postid = p.id
+    LEFT JOIN pages pg
+        ON pg.id = p.pageid
     --LEFT JOIN cities c
         --ON c.id = v.cityid
     --LEFT JOIN states s
@@ -192,6 +203,11 @@ export const getFeedRow = async (userdetails:UserDetails, offset:number = 0, las
             FROM followers f
             WHERE f.userdetailsid = ${userdetailsid}
         ),
+        followed_pages AS (
+            SELECT pf.pageid
+            FROM pagefollows pf
+            WHERE pf.userdetailsid = ${userdetailsid}
+        ),
         scope_userdetails AS (
             SELECT ${userdetailsid}::int AS userdetailsid
             UNION
@@ -223,6 +239,16 @@ export const getFeedRow = async (userdetails:UserDetails, offset:number = 0, las
                         SELECT userdetailsid
                         FROM scope_userdetails
                     )
+                )
+                OR p.pageid IN (SELECT pageid FROM followed_pages)
+                -- Events at the venue a followed venue page is linked to.
+                OR EXISTS (
+                    SELECT 1
+                    FROM events fe
+                    JOIN pages fpg
+                        ON fpg.venueid = fe.venueid
+                    WHERE fe.id = p.eventid
+                    AND fpg.id IN (SELECT pageid FROM followed_pages)
                 )
             )
 
@@ -279,6 +305,43 @@ export const getUserPosts = async (userdetailsid:number, offset:number = 0):Prom
                 offset
             )}
         `
+    )
+}
+
+// What a page posted, newest first. Private posts drop out in the shared joins.
+export const getPagePosts = async (pageId:number, offset:number = 0):Promise<FeedRow[]> => {
+    if (!Number.isInteger(pageId)) return []
+    const viewerId = await viewerUserdetailsId()
+
+    return await prisma.$queryRaw<FeedRow[]>(
+        paginatedFeedQuery(
+            feedRowInnerQuery(
+                Prisma.sql`FROM posts p`,
+                Prisma.sql`WHERE p.pageid = ${pageId} AND pt.posttype <> 'comment'`,
+                false,
+                viewerId
+            ),
+            offset
+        )
+    )
+}
+
+// Upcoming events at one venue, for a venue page linked to it.
+export const getVenueEvents = async (venueId:number):Promise<FeedRow[]> => {
+    if (!Number.isInteger(venueId)) return []
+    const viewerId = await viewerUserdetailsId()
+
+    return await prisma.$queryRaw<FeedRow[]>(
+        feedRowInnerQuery(
+            Prisma.sql`
+                FROM events ev
+                JOIN posts p
+                    ON p.eventid = ev.id
+            `,
+            Prisma.sql`WHERE ev.venueid = ${venueId} AND ev.eventdate >= now()`,
+            false,
+            viewerId
+        )
     )
 }
 
@@ -480,6 +543,12 @@ export const savePost = async (postData:any) => {
     // the event already attached to the post they are editing, never point at someone else's.
     const eventid = admin ? postData?.eventid : await ownEventId(postData?.id)
 
+    // Posting as a page needs the session member to manage it (the author is the member either way).
+    const currentPageId = postData?.id === undefined
+        ? undefined
+        : (await prisma.posts.findUnique({ where: { id: Number(postData.id) }, select: { pageid: true } }))?.pageid
+    const pageid = await allowedPostPageId(postData?.pageid, currentPageId, (pageId) => canManagePage(sessionUserdetailsId, pageId))
+
     if (postData?.postfile && !isSafeFilename(postData.postfile)) {
         throw new Error('Invalid file name')
     }
@@ -502,7 +571,7 @@ export const savePost = async (postData:any) => {
         if (!claim.ok) throw new Error('You are posting too fast. Please try again later.')
     }
 
-    return saveTrustedPost({ ...postData, userdetailsid, eventid, eventfields: parsedEvent?.fields, ...(needsReview && { privatepost: true }) })
+    return saveTrustedPost({ ...postData, userdetailsid, eventid, pageid, eventfields: parsedEvent?.fields, ...(needsReview && { privatepost: true }) })
 }
 
 // Not AI spending, but the same counter works for any per-user daily cap.

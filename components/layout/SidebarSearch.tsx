@@ -6,14 +6,18 @@ import Link from "next/link"
 import { BiSearch } from "react-icons/bi"
 import Avatar from "@/components/shared/Avatar"
 import { profileAvatarUrl } from "@/components/ProfileResults"
-import { suggestProfiles } from "@/app/actions/search"
+import { suggestPages, suggestProfiles } from "@/app/actions/search"
+import { pageResultDetail } from "@/components/PageResults"
+import { pageImageUrl } from "@/lib/pages/pageTypes"
 import type { ProfileResult } from "@/lib/searchProfiles"
+import type { PageResult } from "@/lib/searchPages"
 
 const SUGGEST_DELAY_MS = 250
 
 export default function SidebarSearch() {
 	const [query, setQuery] = useState('')
 	const [suggestions, setSuggestions] = useState<ProfileResult[]>([])
+	const [pageSuggestions, setPageSuggestions] = useState<PageResult[]>([])
 	const [isOpen, setIsOpen] = useState(false)
 	const containerRef = useRef<HTMLDivElement>(null)
 	const router = useRouter()
@@ -22,6 +26,7 @@ export default function SidebarSearch() {
 		const term = query.trim()
 		if (!term) {
 			setSuggestions([])
+			setPageSuggestions([])
 			return
 		}
 
@@ -29,8 +34,10 @@ export default function SidebarSearch() {
 		let isCurrent = true
 		const timer = setTimeout(async () => {
 			try {
-				const results = await suggestProfiles(term)
-				if (isCurrent) setSuggestions(results)
+				const [profiles, pages] = await Promise.all([suggestProfiles(term), suggestPages(term)])
+				if (!isCurrent) return
+				setSuggestions(profiles)
+				setPageSuggestions(pages)
 			} catch (error) {
 				console.error('Failed to load profile suggestions', error)
 			}
@@ -58,7 +65,7 @@ export default function SidebarSearch() {
 		router.push(`/search/${encodeURIComponent(trimmed)}`)
 	}
 
-	const showSuggestions = isOpen && query.trim() !== '' && suggestions.length > 0
+	const showSuggestions = isOpen && query.trim() !== '' && (suggestions.length > 0 || pageSuggestions.length > 0)
 
 	return (
 		<div ref={containerRef} className="relative">
@@ -93,6 +100,21 @@ export default function SidebarSearch() {
 								<div className="min-w-0">
 									<div className="truncate text-sm font-bold text-lvartsmusic-foreground">{profile.displayname || `@${profile.handle}`}</div>
 									{profile.displayname && <div className="truncate text-xs text-lvartsmusic-muted">@{profile.handle}</div>}
+								</div>
+							</Link>
+						</li>
+					))}
+					{pageSuggestions.map((page) => (
+						<li key={`page-${page.id}`}>
+							<Link
+								href={`/p/${page.handle}`}
+								onClick={() => setIsOpen(false)}
+								className="flex items-center gap-3 px-4 py-2 hover:bg-black/5 dark:hover:bg-white/10"
+							>
+								<Avatar imageUrl={pageImageUrl(page.id, page.avatar)} displayName={page.name} handle={page.handle} size="sm" />
+								<div className="min-w-0">
+									<div className="truncate text-sm font-bold text-lvartsmusic-foreground">{page.name}</div>
+									<div className="truncate text-xs text-lvartsmusic-muted">{pageResultDetail(page)}</div>
 								</div>
 							</Link>
 						</li>

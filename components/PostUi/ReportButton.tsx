@@ -8,7 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { reportContent } from '@/app/actions/reports';
 import { REPORT_REASONS, type ReportReason } from '@/lib/reports';
 
-type Target = { postid: number } | { userdetailsid: number };
+type Target = { postid: number } | { userdetailsid: number } | { pageid: number };
 
 export default function ReportButton(props: { target: Target; variant: 'icon' | 'text' }) {
 	const { target, variant } = props;
@@ -123,7 +123,7 @@ export default function ReportButton(props: { target: Target; variant: 'icon' | 
 					onClick={() => setIsOpen(true)}
 					className="mt-3 text-xs text-lvartsmusic-muted underline hover:text-rose-500"
 				>
-					Report this profile
+					{'pageid' in target ? 'Report this page' : 'Report this profile'}
 				</button>
 			)}
 			{dialog}

@@ -41,7 +41,7 @@ export default async function Zine() {
 						{user?.userdetails?.id && (
 							<div className="flex items-center gap-6">
 								<LikePost postData={entry} user={user} currentUserPost={entry.userdetails.id === user.userdetails.id} />
-								<CommentButton postData={entry} />
+								<CommentButton postData={entry} signedIn />
 							</div>
 						)}
 					</article>

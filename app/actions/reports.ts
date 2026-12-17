@@ -7,6 +7,7 @@ import { prisma } from '@/prisma';
 import { sendAdminAlert } from '@/lib/mail';
 import { claimAiUse } from '@/lib/aiUsage';
 import { REPORT_REASONS, reportInputSchema, type ReportReason } from '@/lib/reports';
+import { canManagePage } from '@/lib/auth/canManagePage';
 
 type ReportResult = { ok: true } | { ok: false; error: string };
 
@@ -21,26 +22,40 @@ const alertAdmin = async (lines: string[], reason: ReportReason) => {
     }
 };
 
+const reportTargetLine = (postid?: number, userdetailsid?: number, pageHandle?: string): string => {
+    if (postid !== undefined) return `Post: ${siteUrl()}/post/${postid}`;
+    if (pageHandle !== undefined) return `Page: ${siteUrl()}/p/${pageHandle}`;
+    return `Profile id: ${userdetailsid}`;
+};
+
 export const reportContent = async (input: unknown): Promise<ReportResult> => {
     const parsed = reportInputSchema.safeParse(input);
     if (!parsed.success) return { ok: false, error: 'Please choose a reason.' };
-    const { postid, userdetailsid, reason, details } = parsed.data;
+    const { postid, userdetailsid, pageid, reason, details } = parsed.data;
 
     const user = await isLoggedIn();
     const reporterId = user?.userdetails?.id;
     if (!reporterId) return { ok: false, error: 'Please sign in to report content.' };
 
-    // The first usertoposts row is the author.
-    const reportedUserId =
-        postid !== undefined
-            ? (await prisma.usertoposts.findFirst({
-                  where: { postid },
-                  orderBy: { id: 'asc' },
-                  select: { userdetailsid: true },
-              }))?.userdetailsid
-            : (await prisma.userdetails.findUnique({ where: { id: userdetailsid }, select: { id: true } }))?.id;
-    if (reportedUserId === undefined) return { ok: false, error: 'That content no longer exists.' };
-    if (reportedUserId === reporterId) return { ok: false, error: "You can't report your own content." };
+    let pageHandle: string | undefined;
+    if (pageid !== undefined) {
+        const page = await prisma.pages.findUnique({ where: { id: pageid }, select: { handle: true } });
+        if (!page) return { ok: false, error: 'That content no longer exists.' };
+        if (await canManagePage(reporterId, pageid)) return { ok: false, error: "You can't report your own content." };
+        pageHandle = page.handle;
+    } else {
+        // The first usertoposts row is the author.
+        const reportedUserId =
+            postid !== undefined
+                ? (await prisma.usertoposts.findFirst({
+                      where: { postid },
+                      orderBy: { id: 'asc' },
+                      select: { userdetailsid: true },
+                  }))?.userdetailsid
+                : (await prisma.userdetails.findUnique({ where: { id: userdetailsid }, select: { id: true } }))?.id;
+        if (reportedUserId === undefined) return { ok: false, error: 'That content no longer exists.' };
+        if (reportedUserId === reporterId) return { ok: false, error: "You can't report your own content." };
+    }
 
     // Each report emails the admin, so one account cannot send an unlimited number.
     const claim = await claimAiUse('report', reporterId, { perUserLimit: 20, siteLimit: 300, windowHours: 24 });
@@ -52,6 +67,7 @@ export const reportContent = async (input: unknown): Promise<ReportResult> => {
                 reporteruserdetailsid: reporterId,
                 postid,
                 reporteduserdetailsid: userdetailsid,
+                pageid,
                 reason,
                 details: details || null,
             },
@@ -68,7 +84,7 @@ export const reportContent = async (input: unknown): Promise<ReportResult> => {
         alertAdmin(
             [
                 `Reason: ${REPORT_REASONS[reason]}`,
-                postid !== undefined ? `Post: ${siteUrl()}/post/${postid}` : `Profile id: ${userdetailsid}`,
+                reportTargetLine(postid, userdetailsid, pageHandle),
                 `Reported by: @${user?.userdetails?.handle ?? reporterId}`,
                 details ? `Details: ${details}` : 'Details: (none)',
                 '',

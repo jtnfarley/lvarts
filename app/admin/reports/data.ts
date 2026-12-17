@@ -13,6 +13,7 @@ export const getReports = async (which: 'open' | 'closed') => {
 		include: {
 			reporter: { select: personSelect },
 			reporteduser: { select: personSelect },
+			pages: { select: { id: true, handle: true, name: true } },
 			posts: {
 				select: {
 					id: true,

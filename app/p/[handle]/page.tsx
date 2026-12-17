@@ -1,9 +1,14 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { isLoggedIn } from '@/app/data/currentUser';
-import { getPageByHandle } from '@/app/data/pages';
+import { getPageByHandle, getPageFollowState } from '@/app/data/pages';
+import { getPagePosts, getVenueEvents } from '@/app/data/posts';
+import EventsByMonth from '@/components/Events/EventsByMonth';
+import PagePosts from '@/components/Pages/PagePosts';
 import PageProfile from '@/components/Pages/PageProfile';
 import { canManagePage } from '@/lib/auth/canManagePage';
+import type User from '@/lib/models/user';
+import type UserDetails from '@/lib/models/userDetails';
 
 type Params = { params: Promise<{ handle: string }> };
 
@@ -16,8 +21,35 @@ export default async function PublicPage({ params }: Params) {
 	const page = await getPageByHandle((await params).handle);
 	if (!page) notFound();
 
-	const viewerId = (await isLoggedIn())?.userdetails?.id;
-	const canManage = viewerId !== undefined && (await canManagePage(viewerId, page.id));
+	const session = await isLoggedIn();
+	const viewerId = session?.userdetails?.id;
+	const [canManage, follow, posts, events] = await Promise.all([
+		viewerId !== undefined && canManagePage(viewerId, page.id),
+		getPageFollowState(page.id, viewerId),
+		getPagePosts(page.id),
+		// Only a venue page an admin linked to a venue record has events of its own yet.
+		page.venueid ? getVenueEvents(page.venueid) : [],
+	]);
+	// The post cards expect a user; a signed-out visitor gets an empty one, like the layout's.
+	const user: User = session ?? { userdetails: {} as UserDetails, anonymous: true, id: 0, createdat: new Date(), updatedat: new Date() };
+	const googleMapsApiKey = process.env.GOOGLE_MAPS;
 
-	return <PageProfile page={page} canManage={canManage}/>;
+	return (
+		<div className='flex flex-col gap-5'>
+			<PageProfile page={page} canManage={Boolean(canManage)} signedIn={viewerId !== undefined} follow={follow}/>
+			{events.length > 0 &&
+				<section className='flex flex-col gap-3'>
+					<h2 className='text-xl font-bold'>Upcoming events</h2>
+					<EventsByMonth events={events} signedIn={viewerId !== undefined}/>
+				</section>
+			}
+			<section className='flex flex-col gap-3'>
+				<h2 className='text-xl font-bold'>Posts</h2>
+				{posts.length > 0 && googleMapsApiKey
+					? <PagePosts posts={posts} user={user} googleMapsApiKey={googleMapsApiKey}/>
+					: <p className='lvartsmusic-card px-4 py-6 text-center text-lvartsmusic-muted'>No posts yet.</p>
+				}
+			</section>
+		</div>
+	);
 }

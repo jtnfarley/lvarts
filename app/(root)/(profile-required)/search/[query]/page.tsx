@@ -1,7 +1,17 @@
 import {currentUser} from "@/app/data/currentUser";
-import Search from '@/components/Search';
+import Search, { type SearchTab } from '@/components/Search';
 import { searchPosts } from '@/app/data/posts';
 import { searchProfiles } from '@/lib/searchProfiles';
+import { searchPages } from '@/lib/searchPages';
+
+// An explicit tab wins; otherwise the first tab that has results, posts first.
+const chooseTab = (tab: string | undefined, posts: number, profiles: number, pages: number): SearchTab => {
+    if (tab === 'posts' || tab === 'profiles' || tab === 'pages') return tab;
+    if (posts) return 'posts';
+    if (profiles) return 'profiles';
+    if (pages) return 'pages';
+    return 'posts';
+};
 
 export default async function SearchPage({
   params,
@@ -28,12 +38,10 @@ export default async function SearchPage({
         return null;
     }
 
-    const [posts, profiles] = await Promise.all([searchPosts(query), searchProfiles(query)]);
-
-    // An explicit tab wins; otherwise land on profiles only when there are no posts to show.
-    const activeTab = tab === 'profiles' || (tab !== 'posts' && !posts.length && profiles.length) ? 'profiles' : 'posts';
+    const [posts, profiles, pages] = await Promise.all([searchPosts(query), searchProfiles(query), searchPages(query)]);
+    const activeTab = chooseTab(tab, posts.length, profiles.length, pages.length);
 
 	return (
-		<Search query={query} tab={activeTab} user={user} posts={posts} profiles={profiles} googleMapsApiKey={googleMapsApiKey} />
+		<Search query={query} tab={activeTab} user={user} posts={posts} profiles={profiles} pages={pages} googleMapsApiKey={googleMapsApiKey} />
 	);
 }

@@ -207,6 +207,7 @@ const handOverOrDeletePages = async (tx: Prisma.TransactionClient, userdetailsid
         }
     }
     await tx.pagemanagers.deleteMany({ where: { userdetailsid } });
+    await tx.pagefollows.deleteMany({ where: { userdetailsid } });
 };
 
 // Best effort, after the database commit: a leftover file is better than a failed

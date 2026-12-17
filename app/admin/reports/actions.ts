@@ -8,6 +8,7 @@ import { deletePost } from '@/app/data/posts';
 import { prisma } from '@/prisma';
 import { deleteAccountData, removeExternalFiles } from '@/lib/accountDeletion';
 import { isAdmin, isAdminEmail } from '@/lib/auth/isAdmin';
+import { deletePageAndFolder } from '@/lib/pages/deletePage';
 
 const requireAdmin = async () => {
 	if (!(await isAdmin())) notFound();
@@ -35,6 +36,16 @@ export async function deleteReportedPost(reportId: number): Promise<void> {
 	if (postid === null) throw new Error('This report is not about a post');
 
 	await deletePost(postid);
+	revalidatePath('/admin/reports');
+}
+
+// Posts made as the page stay, as their members' own posts.
+export async function deleteReportedPage(reportId: number): Promise<void> {
+	await requireAdmin();
+	const { pageid } = await getReport(reportId);
+	if (pageid === null) throw new Error('This report is not about a page');
+
+	await deletePageAndFolder(pageid);
 	revalidatePath('/admin/reports');
 }
 
