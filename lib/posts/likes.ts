@@ -4,7 +4,10 @@ import { pushPostActivity } from '@/lib/push';
 
 // Trusted: acts as the given user with NO authorization. Only the guarded actions in
 // app/actions/posts.ts call these, passing the id of the logged-in user.
-export const likePostDAL = async (postid:number, userdetailsid:number) => {
+export type LikeSource = 'radio' | 'post';
+
+// A post liked both on the radio and on the post still counts once: the first like wins.
+export const likePostDAL = async (postid:number, userdetailsid:number, source:LikeSource) => {
     const userAlreadyLiked = await prisma.postlikes.findFirst({
         where: {
             postid,
@@ -17,7 +20,8 @@ export const likePostDAL = async (postid:number, userdetailsid:number) => {
     await prisma.postlikes.create({
         data: {
             postid,
-            userdetailsid
+            userdetailsid,
+            source
         }
     })
 

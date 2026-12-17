@@ -11,9 +11,9 @@ const requireUserdetailsId = async (): Promise<number> => {
     return userdetailsid
 }
 
-export const likePost = async (postid:number) => {
+export const likePost = async (postid:number, from?:unknown) => {
     if (!Number.isInteger(postid)) return;
-    await likePostDAL(postid, await requireUserdetailsId());
+    await likePostDAL(postid, await requireUserdetailsId(), from === 'radio' ? 'radio' : 'post');
 }
 
 export const unlikePost = async (postid:number) => {

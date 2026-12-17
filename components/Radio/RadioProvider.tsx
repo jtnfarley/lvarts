@@ -15,6 +15,10 @@ export type RadioTrack = {
 	album: string | null;
 	releaseyear: number | null;
 	coverUrl: string;
+	artistHref: string | null;
+	// The listener's like on the track's post: null when signed out or the track has no post.
+	liked: boolean | null;
+	isOwnTrack: boolean;
 };
 
 type RadioStatus = 'idle' | 'loading' | 'playing';
@@ -103,6 +107,9 @@ export function RadioProvider(props: Readonly<{
 					album: current.song.album ?? null,
 					releaseyear: null,
 					coverUrl: RADIO_FALLBACK_COVER,
+					artistHref: null,
+					liked: null,
+					isOwnTrack: false,
 				});
 				delayMs = msUntilNextCheck(current);
 			} catch (error) {

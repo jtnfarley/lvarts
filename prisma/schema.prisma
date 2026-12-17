@@ -144,6 +144,8 @@ model postlikes {
   id            Int         @id @default(autoincrement())
   userdetailsid Int
   postid        Int
+  // Where the like was made: 'radio' (the radio player's heart) or 'post'; null for older likes.
+  source        String?     @db.VarChar
   posts         posts       @relation(fields: [postid], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "postidFK")
   userdetails   userdetails @relation(fields: [userdetailsid], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "userdetailsidFK")
 }

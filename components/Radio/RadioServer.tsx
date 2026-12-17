@@ -31,7 +31,12 @@ const getAudioTrack = async (trackname:string):Promise<RadioTrack | null> => {
 	const audiotrack = post?.audiotracks[0];
 	if (!post || !audiotrack) return null;
 
-	const userdir = post.usertoposts[0]?.userdetails?.userdir;
+	const author = post.usertoposts[0]?.userdetails;
+	const userdir = author?.userdir;
+	const viewerId = (await isLoggedIn())?.userdetails?.id;
+	const liked = viewerId
+		? Boolean(await prisma.postlikes.findFirst({ where: { postid: post.id, userdetailsid: viewerId }, select: { id: true } }))
+		: null;
 
 	return {
 		postId: post.id,
@@ -42,6 +47,9 @@ const getAudioTrack = async (trackname:string):Promise<RadioTrack | null> => {
 		coverUrl: audiotrack.coverartfile && userdir
 			? `${imageUrl}/${userdir}/${audiotrack.coverartfile}`
 			: RADIO_FALLBACK_COVER,
+		artistHref: author?.handle ? `/user/${author.handle}` : null,
+		liked,
+		isOwnTrack: viewerId !== undefined && viewerId === author?.id,
 	};
 }
 
