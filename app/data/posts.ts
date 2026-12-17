@@ -19,6 +19,8 @@ import { rsvpSummarySelect } from '@/lib/events/rsvp';
 import { eventFilterSql, parseEventFilters, type EventFilters } from '@/lib/events/eventFilters';
 import { canManagePage } from '@/lib/auth/canManagePage';
 import { allowedPostPageId } from '@/lib/pages/postAsPage';
+import { parseLineup } from '@/lib/pages/lineup';
+import { resolveLineup } from '@/lib/pages/placeholders';
 
 const parentPostJoin = Prisma.sql`
     LEFT JOIN LATERAL (
@@ -116,6 +118,23 @@ const feedRowSelect = (viewerId?: number) => Prisma.sql`
         CASE WHEN pt.posttype = 'event' THEN e.soldout END AS soldout,
         CASE WHEN pt.posttype = 'event' THEN e.agepolicy END AS agepolicy,
         CASE WHEN pt.posttype = 'event' THEN e.genres END AS genres,
+        CASE WHEN pt.posttype = 'event' THEN COALESCE((
+            SELECT json_agg(json_build_object('id', lp.id, 'handle', lp.handle, 'name', lp.name, 'claimed', lp.claimed) ORDER BY el.position)
+            FROM eventlineup el
+            JOIN pages lp ON lp.id = el.pageid
+            WHERE el.eventid = e.id
+        ), '[]'::json) END AS lineup,
+        CASE WHEN pt.posttype = 'event' THEN (
+            SELECT json_build_object('handle', vp.handle, 'name', vp.name)
+            FROM pages vp
+            WHERE vp.venueid = v.id
+        ) END AS venuepage,
+        ${viewerId ? Prisma.sql`pt.posttype = 'event' AND EXISTS (
+            SELECT 1
+            FROM eventlineup el
+            JOIN pagefollows pf ON pf.pageid = el.pageid AND pf.userdetailsid = ${viewerId}
+            WHERE el.eventid = e.id
+        )` : Prisma.sql`false`} AS followedplaying,
         --CASE WHEN pt.posttype = 'event' THEN c.city END AS city,
         --CASE WHEN pt.posttype = 'event' THEN s.stateabbr END AS state,
         --CASE WHEN pt.posttype = 'event' THEN z.zipcode END AS zipcode,
@@ -250,6 +269,13 @@ export const getFeedRow = async (userdetails:UserDetails, offset:number = 0, las
                     WHERE fe.id = p.eventid
                     AND fpg.id IN (SELECT pageid FROM followed_pages)
                 )
+                -- Events with a followed page in the lineup.
+                OR EXISTS (
+                    SELECT 1
+                    FROM eventlineup fel
+                    WHERE fel.eventid = p.eventid
+                    AND fel.pageid IN (SELECT pageid FROM followed_pages)
+                )
             )
 
             ${boostedPostsBranch}
@@ -322,6 +348,25 @@ export const getPagePosts = async (pageId:number, offset:number = 0):Promise<Fee
                 viewerId
             ),
             offset
+        )
+    )
+}
+
+// Upcoming events with this page in the lineup.
+export const getPageGigs = async (pageId:number):Promise<FeedRow[]> => {
+    if (!Number.isInteger(pageId)) return []
+    const viewerId = await viewerUserdetailsId()
+
+    return await prisma.$queryRaw<FeedRow[]>(
+        feedRowInnerQuery(
+            Prisma.sql`
+                FROM events ev
+                JOIN posts p
+                    ON p.eventid = ev.id
+            `,
+            Prisma.sql`WHERE ev.eventdate >= now() AND EXISTS (SELECT 1 FROM eventlineup el WHERE el.eventid = ev.id AND el.pageid = ${pageId})`,
+            false,
+            viewerId
         )
     )
 }
@@ -566,12 +611,20 @@ export const savePost = async (postData:any) => {
         await assertCanCommentOn(postData.parentPostId)
     }
 
+    // Left out, the lineup is not touched. Checked before the post counts against the daily cap.
+    const parsedLineup = isEvent && postData.lineup !== undefined ? parseLineup(postData.lineup) : undefined
+    if (parsedLineup && !parsedLineup.ok) throw new Error(parsedLineup.error)
+
     if (postData?.id === undefined && !admin) {
         const claim = await claimAiUse('new-post', sessionUserdetailsId, NEW_POST_LIMITS)
         if (!claim.ok) throw new Error('You are posting too fast. Please try again later.')
     }
 
-    return saveTrustedPost({ ...postData, userdetailsid, eventid, pageid, eventfields: parsedEvent?.fields, ...(needsReview && { privatepost: true }) })
+    // New names become placeholder pages credited to the member who typed them.
+    const lineup = parsedLineup ? await resolveLineup(parsedLineup.lineup, sessionUserdetailsId) : undefined
+    if (lineup && !lineup.ok) throw new Error(lineup.error)
+
+    return saveTrustedPost({ ...postData, userdetailsid, eventid, pageid, lineupPageIds: lineup?.pageIds, eventfields: parsedEvent?.fields, ...(needsReview && { privatepost: true }) })
 }
 
 // Not AI spending, but the same counter works for any per-user daily cap.

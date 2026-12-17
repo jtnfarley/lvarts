@@ -13,6 +13,10 @@ import AudioUploadLink from "../PostUi/AudioUploadLink";
 import AddEventLink from "../PostUi/AddEventLink";
 import EventFields from "./Fields/EventFields";
 import EventDetailsFields from "./Fields/EventDetailsFields";
+import LineupField from "./Fields/LineupField";
+
+// The lineup field is hidden for now; set to true to bring it back.
+const SHOW_LINEUP = false;
 import { parseEventFields } from "@/lib/events/eventFields";
 import { isEmptyPost } from "@/lib/posts/emptyPost";
 import AudioFields from "./Fields/AudioFields";
@@ -68,6 +72,8 @@ const PostValidation = z.object({
     soldout: z.boolean().optional(),
     agepolicy: z.string().optional(),
     genres: z.array(z.string()).optional(),
+    // Shown as chips; sent to savePost as { pageId } or { name } (parseLineup checks it).
+    lineup: z.array(z.object({ pageId: z.number().optional(), name: z.string() })).optional(),
     trackname: z.string().optional(),
     artist: z.string().optional(),
     album: z.string().optional(),
@@ -137,6 +143,7 @@ const PostForm = ({ user, edited, savePost, post, onAudioFileSelected, addToRadi
         soldout: post?.soldout ?? false,
         agepolicy: post?.agepolicy ?? '',
         genres: post?.genres ?? [],
+        lineup: (post?.lineup ?? []).map((act) => ({ pageId: act.id, name: act.name })),
         trackname: post?.audio?.trackname ?? undefined,
         artist: post?.audio?.artist ?? undefined,
         album: post?.audio?.album ?? undefined,
@@ -247,7 +254,12 @@ const PostForm = ({ user, edited, savePost, post, onAudioFileSelected, addToRadi
             values.posttype = 'post';
         }
 
-        await savePost(values);
+        // Only events have a lineup: existing acts go by page id, new ones by name.
+        // While the field is hidden, send none so savePost leaves saved lineups alone.
+        const lineup = SHOW_LINEUP && values.posttype === 'event'
+            ? (values.lineup ?? []).map((act) => act.pageId ? { pageId: act.pageId } : { name: act.name })
+            : undefined;
+        await savePost({ ...values, lineup });
 
         if (post?.id) {
             dispatchEvent(new CustomEvent("postsUpdated", { detail: { action: 'edit', postid: post.id } }));
@@ -352,6 +364,16 @@ const PostForm = ({ user, edited, savePost, post, onAudioFileSelected, addToRadi
                 }
 
                 {isScheduledPost && <EventDetailsFields register={register} control={control} isEdit={Boolean(post?.id)} />}
+
+                {SHOW_LINEUP && isScheduledPost &&
+                    <div className="mb-4">
+                        <Controller
+                            control={control}
+                            name='lineup'
+                            render={({ field }) => <LineupField value={field.value ?? []} onChange={field.onChange} />}
+                        />
+                    </div>
+                }
 
                 {activeType === 'audio'
                     ? <AudioFields register={register} control={control} setValue={setValue} setupTempFile={handleSetupTempFile} clearEditor={clearEditor} errors={errors} />

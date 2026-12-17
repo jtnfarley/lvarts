@@ -1,4 +1,5 @@
 import type { RsvpSummary } from '@/lib/events/rsvp'
+import type { LineupEntry } from '@/lib/pages/lineup'
 
 export interface FeedRow {
     id: number
@@ -48,6 +49,11 @@ export interface FeedRow {
     soldout: boolean | null
     agepolicy: string | null
     genres: string[] | null
+    // Event posts only: the acts in billing order, the venue's page if one is linked, and
+    // whether the viewer follows any of the acts.
+    lineup: LineupEntry[] | null
+    venuepage: { handle: string, name: string } | null
+    followedplaying: boolean
     // Only on event posts with an event row.
     rsvp: RsvpSummary | null
     filetype: string | null

@@ -8,6 +8,7 @@ import { isPageType, PAGE_TYPES, pageImageUrl } from '@/lib/pages/pageTypes';
 import type { getPageByHandle } from '@/app/data/pages';
 import ReportButton from '@/components/PostUi/ReportButton';
 import PageFollowButton from './PageFollowButton';
+import ClaimPageButton from './ClaimPageButton';
 
 type Page = NonNullable<Awaited<ReturnType<typeof getPageByHandle>>>;
 
@@ -68,7 +69,12 @@ export default function PageProfile(props: { page: Page, canManage: boolean, sig
 						{links.map((link) => <a key={link.key} href={link.url} target='_blank' rel='noopener noreferrer nofollow' className='text-blue-600 dark:text-blue-400'>{link.label}</a>)}
 					</div>
 				}
-				{!page.claimed && <p className='text-sm text-lvartsmusic-muted'>Nobody manages this page yet.</p>}
+				{!page.claimed &&
+					<div className='flex flex-col gap-2'>
+						<p className='text-sm text-lvartsmusic-muted'>Nobody manages this page yet. It was added from an event lineup.</p>
+						<ClaimPageButton pageId={page.id} signedIn={signedIn}/>
+					</div>
+				}
 				{signedIn && !canManage && <div><ReportButton target={{ pageid: page.id }} variant='text'/></div>}
 			</div>
 		</article>

@@ -23,7 +23,7 @@ export const buildAccountExport = async (userdetailsid: number) => {
 
     const handleSelect = { select: { handle: true } } as const;
 
-    const [posts, likes, following, followers, blocks, notifications, boosts, reports, deviceCount, settings, aiRequests, rsvps, pagesManaged, pagesFollowed] =
+    const [posts, likes, following, followers, blocks, notifications, boosts, reports, deviceCount, settings, aiRequests, rsvps, pagesManaged, pagesFollowed, pageClaims] =
         await Promise.all([
             prisma.posts.findMany({
                 where: { id: { in: authored.map((row) => row.postid) } },
@@ -84,6 +84,11 @@ export const buildAccountExport = async (userdetailsid: number) => {
                 include: { pages: { select: { handle: true, name: true, type: true } } },
             }),
             prisma.pagefollows.findMany({
+                where: { userdetailsid },
+                orderBy: { createdat: 'asc' },
+                include: { pages: { select: { handle: true, name: true } } },
+            }),
+            prisma.pageclaims.findMany({
                 where: { userdetailsid },
                 orderBy: { createdat: 'asc' },
                 include: { pages: { select: { handle: true, name: true } } },
@@ -194,6 +199,7 @@ export const buildAccountExport = async (userdetailsid: number) => {
             role: row.role,
             since: row.createdat,
         })),
+        pageClaims: pageClaims.map((claim) => ({ handle: claim.pages.handle, name: claim.pages.name, message: claim.message, status: claim.status, createdAt: claim.createdat })),
         pagesFollowed: pagesFollowed.map((row) => ({ handle: row.pages.handle, name: row.pages.name, since: row.createdat })),
         aiRequests: aiRequests.map((request) => ({ kind: request.kind, createdAt: request.createdat })),
     };

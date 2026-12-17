@@ -41,6 +41,9 @@ export const saveTrustedPost = async (postData:any) => {
     // whatever page an edited post already has.
     const pageid: number | null | undefined = postData.pageid
 
+    // Page ids in billing order, resolved by the guarded savePost; left out, the lineup stays.
+    const lineupPageIds: number[] | undefined = postData.lineupPageIds
+
     // Already validated by the caller; the bots and the importer leave it out.
     const eventfields: EventFieldValues | undefined = postData.eventfields
 
@@ -92,6 +95,10 @@ export const saveTrustedPost = async (postData:any) => {
                 eventid,
                 eventfields,
             })
+        }
+
+        if (eventid && lineupPageIds) {
+            await saveLineup(eventid, lineupPageIds)
         }
     }
 
@@ -245,6 +252,13 @@ const saveVenue = async (venueData:{venuename: string, address?: string}) => {
             address: address ?? null
         }
     })
+}
+
+const saveLineup = async (eventid:number, pageIds:number[]) => {
+    await prisma.$transaction([
+        prisma.eventlineup.deleteMany({ where: { eventid } }),
+        prisma.eventlineup.createMany({ data: pageIds.map((pageid, index) => ({ eventid, pageid, position: index + 1 })) }),
+    ])
 }
 
 const saveEvent = async (eventData:{eventname:string, eventdate:Date, venueid:number, eventid?:number, eventfields?:EventFieldValues}) => {

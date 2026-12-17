@@ -92,6 +92,37 @@ model events {
   agepolicy String?   @db.VarChar
   genres    String[]  @default([])
   eventrsvps eventrsvps[]
+  eventlineup eventlineup[]
+}
+
+// The artist pages playing an event, in billing order (position from 1).
+model eventlineup {
+  id       Int    @id @default(autoincrement())
+  eventid  Int
+  pageid   Int
+  position Int
+  events   events @relation(fields: [eventid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "eventlineup_eventFK")
+  pages    pages  @relation(fields: [pageid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "eventlineup_pageFK")
+
+  @@unique([eventid, pageid], map: "eventlineup_event_page_unique")
+  @@index([pageid], map: "eventlineup_pageid_IX")
+}
+
+// A member asking to take over a placeholder page. status is 'open', 'approved' or 'rejected';
+// an admin decides on /admin/pages.
+model pageclaims {
+  id            Int         @id @default(autoincrement())
+  pageid        Int
+  userdetailsid Int
+  message       String?     @db.VarChar
+  status        String      @default("open") @db.VarChar
+  createdat     DateTime    @default(now()) @db.Timestamptz(6)
+  resolvedat    DateTime?   @db.Timestamptz(6)
+  pages         pages       @relation(fields: [pageid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "pageclaims_pageFK")
+  userdetails   userdetails @relation(fields: [userdetailsid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "pageclaims_userdetailsFK")
+
+  @@unique([pageid, userdetailsid], map: "pageclaims_page_user_unique")
+  @@index([status, createdat], map: "pageclaims_status_createdat_IX")
 }
 
 // Going / Interested. status is 'going' or 'interested' (a string so 'went' can be added later).
@@ -334,6 +365,7 @@ model userdetails {
   pagescreated                                                                 pages[]                @relation("pages_createdby")
   pagemanagers                                                                 pagemanagers[]
   pagefollows                                                                  pagefollows[]
+  pageclaims                                                                   pageclaims[]
 
   @@index([displayname, handle], map: "name_IX")
 }
@@ -449,6 +481,8 @@ model pages {
   createdby              userdetails?   @relation("pages_createdby", fields: [createdbyuserdetailsid], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "pages_createdbyFK")
   pagemanagers           pagemanagers[]
   pagefollows            pagefollows[]
+  eventlineup            eventlineup[]
+  pageclaims             pageclaims[]
   posts                  posts[]
   reports                reports[]
 }

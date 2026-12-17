@@ -16,6 +16,7 @@ import { parsePageFields } from '@/lib/pages/pageFields';
 import { MAX_PAGE_MANAGERS } from '@/lib/pages/pageRoles';
 import { isPageType } from '@/lib/pages/pageTypes';
 import { pageFolder } from '@/lib/userdir';
+import { sendAdminAlert } from '@/lib/mail';
 
 // Every export here is a public endpoint: the acting member comes from the session, and
 // each action checks their role on the page itself (canManagePage).
@@ -177,6 +178,41 @@ export const setPageFollow = async (pageId: unknown, follow: unknown): Promise<R
 		return { ok: false, error: 'That page was not found.' };
 	}
 	await prisma.pagefollows.createMany({ data: [{ pageid: pageId, userdetailsid }], skipDuplicates: true });
+	return { ok: true };
+};
+
+const PAGE_CLAIM_LIMITS: UsageRules = { perUserLimit: 5, siteLimit: 100, windowHours: 24 };
+
+// Asks to take over a placeholder page. An admin approves on /admin/pages; nothing is automatic.
+export const requestPageClaim = async (pageId: unknown, message: unknown): Promise<Result> => {
+	const userdetailsid = await sessionUserdetailsId();
+	if (!userdetailsid) return { ok: false, error: 'Please sign in first.' };
+	if (!isId(pageId)) return { ok: false, error: 'That page was not found.' };
+	const note = typeof message === 'string' ? message.trim().slice(0, 1000) : '';
+
+	const page = await prisma.pages.findUnique({ where: { id: pageId }, select: { claimed: true, handle: true } });
+	if (!page) return { ok: false, error: 'That page was not found.' };
+	if (page.claimed) return { ok: false, error: 'This page already has an owner.' };
+
+	const claim = await claimAiUse('page-claim', userdetailsid, PAGE_CLAIM_LIMITS);
+	if (!claim.ok) return { ok: false, error: 'You have sent the most claims allowed for today. Please try again tomorrow.' };
+
+	try {
+		await prisma.pageclaims.create({ data: { pageid: pageId, userdetailsid, message: note || null } });
+	} catch (error) {
+		await releaseAiUse(claim.id);
+		if (isUniqueViolation(error)) return { ok: false, error: 'You have already asked to claim this page.' };
+		throw error;
+	}
+
+	const siteUrl = process.env.NEXTAUTH_URL ?? 'https://www.lvartandmusic.com';
+	after(async () => {
+		try {
+			await sendAdminAlert('New page claim', [`Page: ${siteUrl}/p/${page.handle}`, `Member id: ${userdetailsid}`, `Message: ${note || '(none)'}`, '', `Review: ${siteUrl}/admin/pages`].join('\n'));
+		} catch (error) {
+			console.error('Page claim alert email failed', error);
+		}
+	});
 	return { ok: true };
 };
 

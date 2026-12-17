@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { isLoggedIn } from '@/app/data/currentUser';
 import { getPageByHandle, getPageFollowState } from '@/app/data/pages';
-import { getPagePosts, getVenueEvents } from '@/app/data/posts';
+import { getPageGigs, getPagePosts, getVenueEvents } from '@/app/data/posts';
 import EventsByMonth from '@/components/Events/EventsByMonth';
 import PagePosts from '@/components/Pages/PagePosts';
 import PageProfile from '@/components/Pages/PageProfile';
@@ -27,8 +27,9 @@ export default async function PublicPage({ params }: Params) {
 		viewerId !== undefined && canManagePage(viewerId, page.id),
 		getPageFollowState(page.id, viewerId),
 		getPagePosts(page.id),
-		// Only a venue page an admin linked to a venue record has events of its own yet.
-		page.venueid ? getVenueEvents(page.venueid) : [],
+		// A venue page's events come from the venue record an admin linked it to; an act's
+		// are the events it is in the lineup of.
+		page.venueid ? getVenueEvents(page.venueid) : getPageGigs(page.id),
 	]);
 	// The post cards expect a user; a signed-out visitor gets an empty one, like the layout's.
 	const user: User = session ?? { userdetails: {} as UserDetails, anonymous: true, id: 0, createdat: new Date(), updatedat: new Date() };

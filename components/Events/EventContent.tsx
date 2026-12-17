@@ -6,6 +6,7 @@ import parse from 'html-react-parser';
 import createDOMPurify from 'dompurify';
 import PostTemplateTags from '../PostUi/PostTemplateTags';
 import EventBadges from './EventBadges';
+import EventLineup from './EventLineup';
 import RsvpButtons from './RsvpButtons';
 import { FeedRow } from '@/lib/models/initFeedRow';
 import imageUrl from '@/constants/imageUrl';
@@ -167,6 +168,7 @@ export default function EventContent(props:{post:FeedRow, googleMapsApiKey:strin
 						🕒 {eventTime}
 					</div>
 				}
+				<EventLineup post={post}/>
 				<EventBadges post={post}/>
 				{post.rsvp && post.eventid &&
 					<RsvpButtons eventId={post.eventid} eventDate={post.eventdate} summary={post.rsvp} signedIn={props.signedIn}/>

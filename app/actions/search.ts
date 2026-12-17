@@ -3,6 +3,7 @@
 import { isLoggedIn } from '@/app/data/currentUser';
 import { searchProfiles, type ProfileResult } from '@/lib/searchProfiles';
 import { searchPages, type PageResult } from '@/lib/searchPages';
+import { LINEUP_PAGE_TYPES } from '@/lib/pages/lineup';
 
 const SUGGESTION_LIMIT = 5;
 const PAGE_SUGGESTION_LIMIT = 3;
@@ -21,5 +22,14 @@ export const suggestPages = async (query: string): Promise<PageResult[]> => {
         return [];
     }
 
-    return searchPages(query.slice(0, MAX_QUERY_LENGTH), PAGE_SUGGESTION_LIMIT);
+    return searchPages(query.slice(0, MAX_QUERY_LENGTH), { limit: PAGE_SUGGESTION_LIMIT });
+};
+
+// For the event form's lineup picker: acts only, placeholders included.
+export const suggestLineupPages = async (query: string): Promise<PageResult[]> => {
+    if (!(await isLoggedIn())) {
+        return [];
+    }
+
+    return searchPages(query.slice(0, MAX_QUERY_LENGTH), { limit: SUGGESTION_LIMIT, types: [...LINEUP_PAGE_TYPES], includeUnclaimed: true });
 };

@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/prisma';
 import { escapeLike } from '@/lib/searchProfiles';
 
@@ -15,9 +16,13 @@ export type PageResult = {
 
 export const PAGE_RESULT_LIMIT = 50;
 
+type SearchOptions = { limit?: number; types?: string[]; includeUnclaimed?: boolean };
+
 // Placeholder pages (nobody manages them yet) only show up when the name or handle is
-// searched for exactly, so they don't crowd out real pages.
-export const searchPages = async (queryString: string, limit = PAGE_RESULT_LIMIT): Promise<PageResult[]> => {
+// searched for exactly, so they don't crowd out real pages. The lineup picker includes them
+// (includeUnclaimed), so a host reuses a placeholder instead of making a second one.
+export const searchPages = async (queryString: string, options: SearchOptions = {}): Promise<PageResult[]> => {
+    const { limit = PAGE_RESULT_LIMIT, types, includeUnclaimed = false } = options;
     const term = queryString.trim().replace(/^[@#]+/, '');
 
     if (!term) {
@@ -35,7 +40,8 @@ export const searchPages = async (queryString: string, limit = PAGE_RESULT_LIMIT
             OR pg.name ILIKE ${contains}
             OR COALESCE(pg.homearea, '') ILIKE ${contains}
         )
-        AND (pg.claimed OR lower(pg.handle) = lower(${term}) OR lower(pg.name) = lower(${term}))
+        AND (${includeUnclaimed} OR pg.claimed OR lower(pg.handle) = lower(${term}) OR lower(pg.name) = lower(${term}))
+        AND ${types ? Prisma.sql`pg.type IN (${Prisma.join(types)})` : Prisma.sql`true`}
         ORDER BY
             CASE
                 WHEN lower(pg.handle) = lower(${term}) OR lower(pg.name) = lower(${term}) THEN 0

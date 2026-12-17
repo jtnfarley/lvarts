@@ -5,6 +5,7 @@ import { parsePageFields, readPageLinks } from './pageFields';
 import { hasPageRole } from './pageRoles';
 import { pageHandleBase } from './pageTypes';
 import { allowedPostPageId } from './postAsPage';
+import { parseLineup } from './lineup';
 import { reportInputSchema } from '../reports';
 
 test('canManagePage role matrix', () => {
@@ -101,4 +102,15 @@ test('a report names exactly one post, user or page', () => {
 	assert.ok(reportInputSchema.safeParse({ pageid: 3, reason: 'spam' }).success);
 	assert.ok(!reportInputSchema.safeParse({ pageid: 3, postid: 4, reason: 'spam' }).success);
 	assert.ok(!reportInputSchema.safeParse({ reason: 'spam' }).success);
+});
+
+test('a lineup is up to 10 acts, each once, by page or by name', () => {
+	const result = parseLineup([{ pageId: 3 }, { name: ' The Swells ' }, { pageId: 3 }, { name: 'the swells' }, { name: 'Other Act' }]);
+	assert.ok(result.ok);
+	assert.deepEqual(result.lineup, [{ pageId: 3 }, { name: 'The Swells' }, { name: 'Other Act' }]);
+	assert.deepEqual(parseLineup(undefined), { ok: true, lineup: [] });
+	const tooMany = parseLineup(Array.from({ length: 11 }, (_, index) => ({ pageId: index + 1 })));
+	assert.ok(!tooMany.ok && /at most 10/.test(tooMany.error));
+	assert.ok(!parseLineup([{ name: '   ' }]).ok);
+	assert.ok(!parseLineup([{ pageId: '3' }]).ok);
 });
