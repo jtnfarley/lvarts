@@ -322,6 +322,8 @@ model userdetails {
   blocksreceived                                                               userblocks[]           @relation("userblocks_blocked")
   aiusage                                                                      aiusage[]
   eventrsvps                                                                   eventrsvps[]
+  pagescreated                                                                 pages[]                @relation("pages_createdby")
+  pagemanagers                                                                 pagemanagers[]
 
   @@index([displayname, handle], map: "name_IX")
 }
@@ -373,6 +375,7 @@ model venues {
   zipcodeid       Int?
   events          events[]
   importvenuemaps importvenuemaps[]
+  pages           pages?
   cities          cities?           @relation(fields: [cityid], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "citiesFK")
   states          states?           @relation(fields: [stateid], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "statesFK")
   zipcodes        zipcodes?         @relation(fields: [zipcodeid], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "zipcodeFK")
@@ -404,4 +407,49 @@ model VerificationToken {
   expires    DateTime @db.Timestamptz(6)
 
   @@unique([identifier, token], map: "identifier_token")
+}
+
+// A band, visual artist, venue or business, separate from anyone's personal profile. handle
+// shares one namespace with userdetails.handle. Images live in the CDN folder "page-<id>"
+// (lib/userdir.ts). Venue-only details (capacity, accessibility, parking) live here; venueid
+// links an existing venue record and is set by an admin only.
+model pages {
+  id                     Int            @id @default(autoincrement())
+  handle                 String         @unique(map: "pages_handle_unique") @db.VarChar
+  name                   String         @db.VarChar
+  type                   String         @db.VarChar
+  bio                    String?        @db.VarChar
+  avatar                 String?        @db.VarChar
+  banner                 String?        @db.VarChar
+  homearea               String?        @db.VarChar
+  links                  Json           @default("{}")
+  genres                 String[]       @default([])
+  mediums                String[]       @default([])
+  capacity               Int?
+  accessibility          String?        @db.VarChar
+  parking                String?        @db.VarChar
+  address                String?        @db.VarChar
+  venueid                Int?           @unique(map: "pages_venueid_unique")
+  verified               Boolean        @default(false)
+  claimed                Boolean        @default(true)
+  createdbyuserdetailsid Int?
+  createdat              DateTime       @default(now()) @db.Timestamptz(6)
+  updatedat              DateTime       @default(now()) @db.Timestamptz(6)
+  venues                 venues?        @relation(fields: [venueid], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "pages_venueFK")
+  createdby              userdetails?   @relation("pages_createdby", fields: [createdbyuserdetailsid], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "pages_createdbyFK")
+  pagemanagers           pagemanagers[]
+}
+
+// Who runs a page. role is 'owner' (exactly one per claimed page) or 'manager'.
+model pagemanagers {
+  id            Int         @id @default(autoincrement())
+  pageid        Int
+  userdetailsid Int
+  role          String      @db.VarChar
+  createdat     DateTime    @default(now()) @db.Timestamptz(6)
+  pages         pages       @relation(fields: [pageid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "pagemanagers_pageFK")
+  userdetails   userdetails @relation(fields: [userdetailsid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "pagemanagers_userdetailsFK")
+
+  @@unique([pageid, userdetailsid], map: "pagemanagers_page_user_unique")
+  @@index([userdetailsid], map: "pagemanagers_userdetailsid_IX")
 }

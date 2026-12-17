@@ -5,6 +5,7 @@ import {
   isValidHandle,
   normalizeHandle,
 } from "@/lib/handles";
+import { pageHandleBase } from "@/lib/pages/pageTypes";
 
 const RESERVED_HANDLES = new Set([
   "about",
@@ -23,6 +24,9 @@ const RESERVED_HANDLES = new Set([
   "new",
   "notifications",
   "null",
+  "p",
+  "page",
+  "pages",
   "post",
   "profile",
   "root",
@@ -38,7 +42,12 @@ const isHandleReserved = (handle: string) => {
   return RESERVED_HANDLES.has(handle);
 };
 
+// User and page handles share one namespace, so each kind checks the other.
 const isHandleTaken = async (handle: string, excludeUserId?: number) => {
+  if (await prisma.pages.findUnique({ where: { handle }, select: { id: true } })) {
+    return true;
+  }
+
   const existingUser = await prisma.userdetails.findFirst({
     where: {
       handle,
@@ -125,4 +134,28 @@ export const resolveHandle = async ({
   }
 
   return normalizedHandle;
+};
+
+// A new page's handle, made from its name: the name itself when it is free, otherwise the
+// first free name_2, name_3…, and a random number after that.
+export const generatePageHandle = async (name: string): Promise<string> => {
+  const base = pageHandleBase(name);
+  const isFree = async (handle: string) => !isHandleReserved(handle) && !(await isHandleTaken(handle));
+
+  if (await isFree(base)) {
+    return base;
+  }
+  for (let suffix = 2; suffix < 100; suffix += 1) {
+    const candidate = buildSuffixedHandle(base, suffix);
+    if (await isFree(candidate)) {
+      return candidate;
+    }
+  }
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const candidate = buildSuffixedHandle(base, Math.floor(100 + Math.random() * 900000));
+    if (await isFree(candidate)) {
+      return candidate;
+    }
+  }
+  throw new Error(`Could not find a free handle for the page name "${base}"`);
 };

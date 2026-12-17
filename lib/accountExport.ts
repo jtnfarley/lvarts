@@ -23,7 +23,7 @@ export const buildAccountExport = async (userdetailsid: number) => {
 
     const handleSelect = { select: { handle: true } } as const;
 
-    const [posts, likes, following, followers, blocks, notifications, boosts, reports, deviceCount, settings, aiRequests, rsvps] =
+    const [posts, likes, following, followers, blocks, notifications, boosts, reports, deviceCount, settings, aiRequests, rsvps, pagesManaged] =
         await Promise.all([
             prisma.posts.findMany({
                 where: { id: { in: authored.map((row) => row.postid) } },
@@ -77,6 +77,11 @@ export const buildAccountExport = async (userdetailsid: number) => {
                 where: { userdetailsid },
                 orderBy: { createdat: 'asc' },
                 include: { events: { select: { eventname: true, eventdate: true } } },
+            }),
+            prisma.pagemanagers.findMany({
+                where: { userdetailsid },
+                orderBy: { createdat: 'asc' },
+                include: { pages: { select: { handle: true, name: true, type: true } } },
             }),
         ]);
 
@@ -174,6 +179,14 @@ export const buildAccountExport = async (userdetailsid: number) => {
             status: rsvp.status,
             createdAt: rsvp.createdat,
             updatedAt: rsvp.updatedat,
+        })),
+        // Pages you own or manage; the pages themselves are shared with their other managers.
+        pagesManaged: pagesManaged.map((row) => ({
+            handle: row.pages.handle,
+            name: row.pages.name,
+            type: row.pages.type,
+            role: row.role,
+            since: row.createdat,
         })),
         aiRequests: aiRequests.map((request) => ({ kind: request.kind, createdAt: request.createdat })),
     };

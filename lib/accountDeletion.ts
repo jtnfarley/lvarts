@@ -2,12 +2,15 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '@/prisma';
 import { deleteFromPlaylist } from '@/lib/azuracast';
 import { deleteUserDirectory, deleteUserFile } from '@/lib/bunny';
+import { pageFolder } from '@/lib/userdir';
 
 // What lives outside the database and must be cleaned up once the transaction commits.
 export type ExternalCleanup = {
     userdir: string | null;
     files: { userdir: string; filename: string }[];
     azuracastIds: bigint[];
+    // Folders of pages deleted with the account.
+    pageFolders: string[];
 };
 
 type PostFileRow = {
@@ -50,6 +53,7 @@ export const deleteAccountData = async (userid: number): Promise<ExternalCleanup
                 userdir: user.userdetails?.userdir ?? null,
                 files: [],
                 azuracastIds: [],
+                pageFolders: [],
             };
 
             if (user.userdetails) {
@@ -153,6 +157,8 @@ const deleteProfileAndContent = async (
     });
     const eventIds = events.flatMap((post) => (post.eventid === null ? [] : [post.eventid]));
 
+    await handOverOrDeletePages(tx, userdetailsid, cleanup);
+
     // Others' marks on the user's events go with the event rows (cascade); an event still used by another post keeps them.
     await tx.eventrsvps.deleteMany({ where: { userdetailsid } });
     // Children first: every foreign key here is NO ACTION.
@@ -183,9 +189,29 @@ const deleteProfileAndContent = async (
     await tx.userdetails.delete({ where: { id: userdetailsid } });
 };
 
+// A page the user owns goes to its longest-serving manager; with no other manager it is
+// deleted. The page's images are in its own folder, so they survive a hand-over.
+const handOverOrDeletePages = async (tx: Prisma.TransactionClient, userdetailsid: number, cleanup: ExternalCleanup) => {
+    const owned = await tx.pagemanagers.findMany({ where: { userdetailsid, role: 'owner' }, select: { pageid: true } });
+    for (const { pageid } of owned) {
+        const successor = await tx.pagemanagers.findFirst({
+            where: { pageid, userdetailsid: { not: userdetailsid } },
+            orderBy: { createdat: 'asc' },
+            select: { id: true },
+        });
+        if (successor) {
+            await tx.pagemanagers.update({ where: { id: successor.id }, data: { role: 'owner' } });
+        } else {
+            await tx.pages.delete({ where: { id: pageid } });
+            cleanup.pageFolders.push(pageFolder(pageid));
+        }
+    }
+    await tx.pagemanagers.deleteMany({ where: { userdetailsid } });
+};
+
 // Best effort, after the database commit: a leftover file is better than a failed
 // deletion the user has to retry. Failures are logged, not thrown.
-export const removeExternalFiles = async ({ userdir, files, azuracastIds }: ExternalCleanup) => {
+export const removeExternalFiles = async ({ userdir, files, azuracastIds, pageFolders }: ExternalCleanup) => {
     const jobs: { label: string; run: () => Promise<void> }[] = [
         ...azuracastIds.map((id) => ({
             label: `AzuraCast track ${id}`,
@@ -194,6 +220,10 @@ export const removeExternalFiles = async ({ userdir, files, azuracastIds }: Exte
         ...files.map(({ userdir: dir, filename }) => ({
             label: `file ${dir}/${filename}`,
             run: () => deleteUserFile(dir, filename),
+        })),
+        ...pageFolders.map((folder) => ({
+            label: `page folder ${folder}`,
+            run: () => deleteUserDirectory(folder),
         })),
     ];
     // The user's own directory last: it covers their avatar and anything not in the list.

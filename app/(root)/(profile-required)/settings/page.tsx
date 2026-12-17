@@ -5,6 +5,8 @@ import BlockedUsers from '@/components/forms/BlockedUsers';
 import ExportData from '@/components/forms/ExportData';
 import NotificationSettingsForm from '@/components/forms/NotificationSettingsForm';
 import RsvpVisibilityForm from '@/components/forms/RsvpVisibilityForm';
+import YourPagesList from '@/components/Pages/YourPagesList';
+import { getPagesManagedBy } from '@/app/data/pages';
 import { getMyUpcomingRsvps } from '@/app/data/rsvps';
 import { isRsvpVisibility } from '@/lib/events/rsvp';
 import { loadRsvpVisibility } from '@/lib/events/rsvpStore';
@@ -21,11 +23,12 @@ export default async function Settings() {
 	const user = await currentUser();
 	if (!user.userdetails) return null;
 
-	const [blockedUsers, notificationSettings, plans, savedVisibility] = await Promise.all([
+	const [blockedUsers, notificationSettings, plans, savedVisibility, pages] = await Promise.all([
 		getBlockedUsers(user.userdetails.id),
 		getNotificationSettings(user.userdetails.id),
 		getMyUpcomingRsvps(),
 		loadRsvpVisibility(user.userdetails.id),
+		getPagesManagedBy(user.userdetails.id),
 	]);
 	const rsvpVisibility = isRsvpVisibility(savedVisibility) ? savedVisibility : 'followers';
 
@@ -61,6 +64,13 @@ export default async function Settings() {
 						))}
 					</ul>
 				)}
+			</section>
+			<section className="mt-8">
+				<h2 className="text-lg font-semibold">Your pages</h2>
+				<p className="mt-1 mb-3 text-sm text-lvartsmusic-muted">
+					Pages you own or manage. <Link href="/pages/new" className="text-lvartsmusic-accent underline">Create a page</Link>
+				</p>
+				<YourPagesList pages={pages} />
 			</section>
 			<section className="mt-8">
 				<h2 className="text-lg font-semibold">Blocked users</h2>

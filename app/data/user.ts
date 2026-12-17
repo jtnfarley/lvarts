@@ -5,7 +5,7 @@ import {prisma} from '@/prisma'
 import UserDetails from '@/lib/models/userDetails'
 import { generateUniqueHandle, resolveHandle } from './handles'
 import { normalizeHandle } from '@/lib/handles'
-import { isSafeUserdir } from '@/lib/userdir'
+import { isSafeUserdir, pageIdFromFolder } from '@/lib/userdir'
 import { hasBlockBetween } from '@/lib/blocks'
 import User from '@/lib/models/user'
 
@@ -44,9 +44,9 @@ export const updateUser = async ({
     let userdetails: UserDetails;
     try {
         // A user's userdir decides which upload folder they may write to, so it must be a
-        // safe name that no other user already owns.
+        // safe name that no other user already owns, and never a page's folder.
         if (userdir) {
-            if (!isSafeUserdir(userdir)) {
+            if (!isSafeUserdir(userdir) || pageIdFromFolder(userdir) !== undefined) {
                 throw new Error('Invalid upload folder name.')
             }
             const ownedByAnotherUser = await prisma.userdetails.findFirst({

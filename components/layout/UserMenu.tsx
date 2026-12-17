@@ -46,6 +46,9 @@ export default function UserMenu(props: { avatarUrl?: string, displayName?: stri
                     <Link href="/profile" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
                         My Profile
                     </Link>
+                    <Link href="/pages" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
+                        Your Pages
+                    </Link>
                     <Link href="/settings" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
                         Settings
                     </Link>

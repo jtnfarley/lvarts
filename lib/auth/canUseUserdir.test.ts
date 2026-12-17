@@ -26,6 +26,12 @@ describe('canUseUserdir', () => {
 		assert.equal(canUseUserdir({ ...base, ownUserdir: null, userdir: 'VICTIM12345', ownedByAnotherUser: true }), false);
 	});
 
+	it('never treats a page folder as a personal one, even for admins', () => {
+		assert.equal(canUseUserdir({ ...base, ownUserdir: null, userdir: 'page-12' }), false);
+		assert.equal(canUseUserdir({ ...base, userdir: 'page-12', ownUserdir: 'page-12' }), false);
+		assert.equal(canUseUserdir({ ...base, userdir: 'page-12', isAdmin: true }), false);
+	});
+
 	it('lets an admin use any folder', () => {
 		assert.equal(canUseUserdir({ ...base, userdir: 'VICTIM12345', isAdmin: true, ownedByAnotherUser: true }), true);
 	});
