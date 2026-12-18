@@ -1,4 +1,5 @@
 import { currentUser } from "@/app/data/currentUser";
+import { hasCompleteProfile } from "@/lib/auth/hasCompleteProfile";
 import { redirect } from "next/navigation";
 
 export default async function ProfileRequiredLayout({
@@ -8,13 +9,7 @@ export default async function ProfileRequiredLayout({
 }>) {
   const user = await currentUser();
 
-  if (
-    !user.userdetails ||
-    !user.userdetails.displayname ||
-    user.userdetails.displayname === "" ||
-    !user.userdetails.handle ||
-    user.userdetails.handle === ""
-  ) {
+  if (!hasCompleteProfile(user)) {
     redirect("/profile");
   }
 

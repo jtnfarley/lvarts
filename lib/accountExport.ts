@@ -23,7 +23,7 @@ export const buildAccountExport = async (userdetailsid: number) => {
 
     const handleSelect = { select: { handle: true } } as const;
 
-    const [posts, likes, following, followers, blocks, notifications, boosts, reports, deviceCount, settings, aiRequests, rsvps, pagesManaged, pagesFollowed, pageClaims] =
+    const [posts, likes, following, followers, blocks, notifications, boosts, reports, deviceCount, settings, aiRequests, rsvps, pagesManaged, pagesFollowed, pageClaims, dashboardWidgets] =
         await Promise.all([
             prisma.posts.findMany({
                 where: { id: { in: authored.map((row) => row.postid) } },
@@ -92,6 +92,10 @@ export const buildAccountExport = async (userdetailsid: number) => {
                 where: { userdetailsid },
                 orderBy: { createdat: 'asc' },
                 include: { pages: { select: { handle: true, name: true } } },
+            }),
+            prisma.dashboardwidgets.findMany({
+                where: { userdetailsid },
+                orderBy: [{ area: 'asc' }, { position: 'asc' }],
             }),
         ]);
 
@@ -202,5 +206,7 @@ export const buildAccountExport = async (userdetailsid: number) => {
         pageClaims: pageClaims.map((claim) => ({ handle: claim.pages.handle, name: claim.pages.name, message: claim.message, status: claim.status, createdAt: claim.createdat })),
         pagesFollowed: pagesFollowed.map((row) => ({ handle: row.pages.handle, name: row.pages.name, since: row.createdat })),
         aiRequests: aiRequests.map((request) => ({ kind: request.kind, createdAt: request.createdat })),
+        // Your home page layout; empty means you use the default.
+        homePageWidgets: dashboardWidgets.map((widget) => ({ widget: widget.widgetkey, column: widget.area, position: widget.position, settings: widget.config })),
     };
 };

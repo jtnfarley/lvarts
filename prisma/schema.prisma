@@ -141,6 +141,22 @@ model eventrsvps {
   @@index([userdetailsid], map: "eventrsvps_userdetailsid_IX")
 }
 
+// A member's home page layout, one row per placed widget. No rows means the default layout.
+// widgetkey and area ('left' or 'right') are checked in code (lib/dashboard), so a new widget needs no migration.
+model dashboardwidgets {
+  id            Int         @id @default(autoincrement())
+  userdetailsid Int
+  widgetkey     String      @db.VarChar
+  area          String      @db.VarChar
+  position      Int
+  config        Json        @default("{}")
+  createdat     DateTime    @default(now()) @db.Timestamptz(6)
+  updatedat     DateTime    @default(now()) @db.Timestamptz(6)
+  userdetails   userdetails @relation(fields: [userdetailsid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "dashboardwidgets_userdetailsFK")
+
+  @@unique([userdetailsid, widgetkey], map: "dashboardwidgets_user_widget_unique")
+}
+
 model filetypes {
   id       Int     @id @default(autoincrement())
   filetype String  @db.VarChar
@@ -366,6 +382,7 @@ model userdetails {
   pagemanagers                                                                 pagemanagers[]
   pagefollows                                                                  pagefollows[]
   pageclaims                                                                   pageclaims[]
+  dashboardwidgets                                                             dashboardwidgets[]
 
   @@index([displayname, handle], map: "name_IX")
 }

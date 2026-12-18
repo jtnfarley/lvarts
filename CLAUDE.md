@@ -12,7 +12,7 @@ npm run cypress:open # Open Cypress e2e test runner
 npx cypress run --spec cypress/e2e/app.cy.ts  # Run a single e2e spec headlessly
 ```
 
-There is no `npm test`. Unit tests (`node:test` via tsx) run per area: `test:auth`, `test:posts`, `test:cards`, `test:scraper`, `test:importer`, `test:zine`, `test:eventfields`, `test:rsvp`, `test:pages`.
+There is no `npm test`. Unit tests (`node:test` via tsx) run per area: `test:auth`, `test:posts`, `test:cards`, `test:scraper`, `test:importer`, `test:zine`, `test:eventfields`, `test:rsvp`, `test:pages`, `test:dashboard`.
 
 After changing the Prisma schema, run `npx prisma generate` before the next build.
 
@@ -33,7 +33,8 @@ Worker secrets (`BUNNY_KEY`, `UPLOAD_SECRET`) are set via `wrangler secret put <
 
 ### Route structure
 
-- `app/(root)/(profile-required)/` — auth-gated pages (home feed, user profiles, post detail, search, notifications, audio upload, musikfest-scheduler)
+- `app/(dashboard)/home` — the home feed, in its own route group so its side columns can be the member's widgets (see Dashboard and widgets)
+- `app/(root)/(profile-required)/` — auth-gated pages (user profiles, post detail, search, notifications, audio upload, musikfest-scheduler), with the fixed `LeftSidebar`/`RightSidebar` from `app/(root)/layout.tsx`
 - `app/(root)/profile/` — profile setup
 - `app/gallery/`, `app/calendar/` (+ `add-event`), `app/zine/`, `app/p/[handle]` (pages, with `edit` and `managers` for their managers) — public-facing pages
 - `app/(legal)/` — `privacy`, `delete-account`
@@ -105,6 +106,8 @@ Server components in `components/` fetch nothing — they call functions from `a
 **Mobile app:** `mobile/App.tsx` is a WebView shell (Android first) that opens off-site links in the system, handles App Links, and injects the Expo push token into the page, which `POST /api/push-token` ties to the signed-in user (a signed-out request removes the token). Its user agent ends in `LVArtMusicApp`.
 
 **User blocking:** `blockUser`/`unblockUser` (`app/actions/blocks.ts`, blocker taken from the session) write the `userblocks` table and drop follows in both directions. Blocking is one-way hiding: the blocker no longer sees the blocked user's posts, because `authorDetailsJoin` in `app/data/posts.ts` filters the author through `notBlockedByViewer` (`lib/blocks.ts`) for every feed query, with the viewer read from the session, not an argument. The blocker also gets no notification list entries, unread badge or push from them (`getNotifications`, `Nav`, `pushPostActivity`), and `followUserDAL` refuses when either side blocked the other. The blocked user can still view the blocker's public posts. Entry point is `BlockButton` on other users' profile cards only; the list with Unblock lives at `/settings`.
+
+**Dashboard and widgets:** the side columns of `/home` are widgets; every other member page keeps the fixed sidebars. Both layouts wrap their content in `MemberChrome` (`components/layout/MemberChrome.tsx`: header, bottom bar, follows/likes initializer), and both check `hasCompleteProfile`. A member's layout is rows in `dashboardwidgets` (`widgetkey`, `area` `left`/`right`, `position`, `config` jsonb, one of each widget per member); no rows means `DEFAULT_LAYOUT` (`lib/dashboard/defaultLayout.ts`, the page as it was before widgets). `getDashboardLayout` (`app/data/dashboard.ts`, plain module) reads the rows through `layoutFromRows` (`lib/dashboard/layout.ts`), which drops unknown, unavailable and duplicate keys and re-parses every config. The registry is split so the browser never bundles server code: `WIDGETS` in `lib/dashboard/widgets.ts` (title, description, source label, `available()`, `defaultConfig`, a pure tolerant `parseConfig`), each widget's server `load` in `lib/dashboard/widgets/<key>/load.ts` dispatched by `loadWidget` (`lib/dashboard/loadWidget.ts`), and each view in `components/Dashboard/widgets/` dispatched by `WidgetView`. Views render the whole card from data only. `WidgetSlot` gives each widget its own `<Suspense>` and turns a throwing load into "This widget couldn't load" (`loadSafely`). The fixed `RightSidebar` reuses the same views (`CurrentWeather`, `UpcomingEvents` are thin loaders). Adding a widget: a key in `WidgetKey`, its config and data types in `lib/models/dashboard.ts`, an entry in `WIDGETS`, a `load.ts`, a view, and a case in `loadWidget` and `WidgetView`. `dashboardwidgets` is in account deletion and export. Tests: `npm run test:dashboard`. Spec: `BUILD-dashboard.md` (phase A done; the editor is phase B).
 
 **Settings page:** `/settings` (`app/(root)/(profile-required)/settings/page.tsx`) has push notification toggles, blocked users, "Your data" and a link to `/profile` (where account deletion lives). Push goes through `lib/push.ts`: `pushPostActivity` (like, comment, mention) and `pushFollow` share one `sendPush`, which skips blocked senders, then checks the receiver's `notificationsettings` row (`getNotificationSettings` in `lib/notificationSettings.ts`: `pushpaused` plus one boolean per type) before sending to the Expo tokens in `pushtokens`. A user with no row gets every push, so there is no backfill; `saveNotificationSettings` (`app/actions/notificationSettings.ts`) upserts the row for the session user. The in-app notification list and badge are not affected by these settings. A new notification type needs a column here, an entry in `SETTING_BY_ACTIVITY` in `lib/push.ts` and a toggle in `NotificationSettingsForm`.
 

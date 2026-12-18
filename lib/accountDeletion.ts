@@ -185,6 +185,7 @@ const deleteProfileAndContent = async (
         where: { OR: [{ userdetailsid }, { followinguserdetailsid: userdetailsid }] },
     });
     await tx.pushtokens.deleteMany({ where: { userdetailsid } });
+    await tx.dashboardwidgets.deleteMany({ where: { userdetailsid } });
     await tx.userdetailsurls.deleteMany({ where: { userdetailsid } });
     await tx.userdetails.delete({ where: { id: userdetailsid } });
 };
