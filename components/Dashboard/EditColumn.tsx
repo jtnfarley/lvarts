@@ -6,6 +6,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import { BiChevronDown, BiChevronUp, BiCog, BiMove, BiTransferAlt, BiX } from "react-icons/bi";
 import { WIDGETS } from "@/lib/dashboard/widgets";
+import { emptyWidgetNote } from "@/lib/dashboard/emptyWidgetNote";
 import type { WidgetResult } from "@/lib/dashboard/loadSafely";
 import type { DashboardArea, LoadedWidget, PlacedWidget, WidgetKey } from "@/lib/models/dashboard";
 import type User from "@/lib/models/user";
@@ -146,6 +147,9 @@ function WidgetPreview({ result, viewer }: { result: WidgetResult<LoadedWidget> 
 	if (!result.ok) {
 		return <WidgetError/>;
 	}
+
+	const note = emptyWidgetNote(result.data);
+	if (note) return <p className="lvartsmusic-card px-4 py-3 text-sm text-lvartsmusic-muted">{note}</p>;
 
 	return <WidgetView widget={result.data} viewer={viewer}/>;
 }

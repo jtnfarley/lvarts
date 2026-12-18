@@ -1,4 +1,4 @@
-import type { SuggestedPage, SuggestKind } from '@/lib/models/dashboard';
+import type { SuggestedPage, SuggestKind, WhoToFollowData } from '@/lib/models/dashboard';
 import type UserDetails from '@/lib/models/userDetails';
 
 export type Suggestion = { kind: 'person'; person: UserDetails } | { kind: 'page'; page: SuggestedPage };
@@ -17,3 +17,6 @@ export const pickSuggestions = (people: UserDetails[], pages: SuggestedPage[], s
 	const pagesShown = Math.min(pageRows.length, count - peopleShown);
 	return [...personRows.slice(0, peopleShown), ...pageRows.slice(0, pagesShown)];
 };
+
+// With no one new to suggest, the card is hidden rather than shown empty.
+export const hasSuggestions = (data: WhoToFollowData): boolean => data.people.length > 0 || data.pages.length > 0;

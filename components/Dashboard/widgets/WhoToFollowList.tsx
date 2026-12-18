@@ -42,11 +42,8 @@ export default function WhoToFollowList({ data, config, viewer }: { data: WhoToF
 		return () => clearInterval(interval);
 	}, [data]);
 
+	// Callers hide the card when there is nothing to suggest (hasSuggestions).
 	const rows = pickSuggestions(people, pages, config.suggest, config.count);
-
-	if (!rows.length) {
-		return <p className="px-4 py-3 text-sm text-lvartsmusic-muted">No suggestions right now.</p>;
-	}
 
 	return (
 		<div className="flex w-full items-start justify-between gap-2 xl:block">

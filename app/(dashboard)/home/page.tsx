@@ -36,10 +36,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
 
 	const center = (
 		<>
-			<div className='lvartsmusic-card mb-4 p-4 xl:hidden'>
-				<h2 className="mb-2 text-xl font-extrabold text-lvartsmusic-foreground">Who to follow</h2>
-				<RecUsers/>
-			</div>
+			<RecUsers compact/>
 			<div>
 				<AddPostForm user={user} posttype='post' edited={false} savePost={savePost} />
 			</div>

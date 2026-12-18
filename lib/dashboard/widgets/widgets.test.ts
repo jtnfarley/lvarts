@@ -7,7 +7,8 @@ import { DEFAULT_LAYOUT } from '../defaultLayout';
 import { eventsWindow, MONTH_EVENT_LIMIT, upcomingEventsQuery } from './upcomingEvents/load';
 import { easternDayOfMonth, easternMonth, monthGrid, monthRange } from './upcomingEvents/month';
 import { pagesQuery, peopleQuery } from './whoToFollow/load';
-import { pickSuggestions } from './whoToFollow/pick';
+import { hasSuggestions, pickSuggestions } from './whoToFollow/pick';
+import { emptyWidgetNote } from '../emptyWidgetNote';
 import type { SuggestedPage, UpcomingEventsConfig } from '@/lib/models/dashboard';
 import type UserDetails from '@/lib/models/userDetails';
 
@@ -167,6 +168,16 @@ test('suggestions split between people and pages, filling in when one runs short
 	assert.deepEqual(ids(pickSuggestions(people, pages, 'pages', 6)), ['g1', 'g2', 'g3', 'g4']);
 	assert.deepEqual(ids(pickSuggestions([person(1)], pages, 'both', 4)), ['u1', 'g1', 'g2', 'g3']);
 	assert.deepEqual(ids(pickSuggestions(people, [], 'both', 4)), ['u1', 'u2', 'u3', 'u4']);
+});
+
+test('Who to follow is hidden only when there are no people and no pages to suggest', () => {
+	assert.equal(hasSuggestions({ people: [], pages: [] }), false);
+	assert.equal(hasSuggestions({ people: [person(1)], pages: [] }), true);
+	assert.equal(hasSuggestions({ people: [], pages: [page(1)] }), true);
+
+	const config = WIDGETS.whoToFollow.defaultConfig;
+	assert.match(emptyWidgetNote({ key: 'whoToFollow', config, data: { people: [], pages: [] } }) ?? '', /no one new to suggest/);
+	assert.equal(emptyWidgetNote({ key: 'whoToFollow', config, data: { people: [person(1)], pages: [] } }), null);
 });
 
 // Editor

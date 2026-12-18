@@ -12,12 +12,7 @@ export default async function RightSidebar() {
 
 			<UpcomingEvents />
 
-			<section className="lvartsmusic-card">
-				<h2 className="px-4 pt-3 text-xl font-extrabold text-lvartsmusic-foreground">
-					Who to follow
-				</h2>
-				<RecUsers />
-			</section>
+			<RecUsers />
 		</aside>
 	)
 }
