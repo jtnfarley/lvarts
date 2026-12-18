@@ -18,3 +18,11 @@ export default function WidgetView({ widget, viewer }: { widget: LoadedWidget; v
 			return <WhoToFollowView data={widget.data} viewer={viewer}/>;
 	}
 }
+
+export function WidgetError() {
+	return (
+		<section className="lvartsmusic-card px-4 py-3 text-sm text-lvartsmusic-muted">
+			This widget couldn&apos;t load.
+		</section>
+	);
+}

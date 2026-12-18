@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { layoutFromRows, type StoredWidgetRow } from './layout';
+import { layoutFromRows, layoutToRows, MAX_WIDGETS_PER_COLUMN, parseLayoutForSave, parsePlacedWidget, type StoredWidgetRow } from './layout';
+import { addWidget, moveToOtherColumn, moveWidgetBy, moveWidgetTo, removeWidget, unplacedWidgets } from './editLayout';
 import { DEFAULT_LAYOUT } from './defaultLayout';
 import { loadSafely } from './loadSafely';
 import { WIDGETS } from './widgets';
@@ -63,4 +64,84 @@ test('a load that throws becomes a failed result instead of an error', async (t)
 
 test('a load that works returns its data', async () => {
 	assert.deepEqual(await loadSafely('weather', async () => 42), { ok: true, data: 42 });
+});
+
+// Phase B: saving and editing
+
+const widget = (key: string, config: unknown = {}) => ({ key, config });
+
+test('a valid layout is accepted for saving, with configs re-parsed', () => {
+	const result = parseLayoutForSave({ left: [widget('weather', { forged: true })], right: [widget('profile')] });
+	assert.ok(result.ok);
+	assert.deepEqual(result.layout, { left: [{ key: 'weather', config: {} }], right: [{ key: 'profile', config: {} }] });
+});
+
+test('save refuses unknown keys, unavailable widgets and duplicates', (t) => {
+	assert.equal(parseLayoutForSave({ left: [widget('notAWidget')], right: [] }).ok, false);
+	assert.equal(parseLayoutForSave({ left: [widget('__proto__')], right: [] }).ok, false);
+	assert.equal(parseLayoutForSave({ left: [widget('weather')], right: [widget('weather')] }).ok, false);
+	t.mock.method(WIDGETS.weather, 'available', () => false);
+	assert.equal(parseLayoutForSave({ left: [widget('weather')], right: [] }).ok, false);
+});
+
+test('save refuses a malformed layout', () => {
+	assert.equal(parseLayoutForSave(null).ok, false);
+	assert.equal(parseLayoutForSave({ left: [] }).ok, false);
+	assert.equal(parseLayoutForSave({ left: 'profile', right: [] }).ok, false);
+	assert.equal(parseLayoutForSave({ left: [{ config: {} }], right: [] }).ok, false);
+});
+
+test('save refuses a column over the cap', () => {
+	// The cap is checked before duplicates, so one key repeated is enough while only four widgets exist.
+	const tooMany = Array.from({ length: MAX_WIDGETS_PER_COLUMN + 1 }, () => widget('weather'));
+	const result = parseLayoutForSave({ left: tooMany, right: [] });
+	assert.deepEqual(result, { ok: false, error: `A column can hold at most ${MAX_WIDGETS_PER_COLUMN} widgets.` });
+});
+
+test('a saved layout becomes rows with positions per column', () => {
+	assert.deepEqual(layoutToRows(DEFAULT_LAYOUT), [
+		{ widgetkey: 'profile', area: 'left', position: 0, config: {} },
+		{ widgetkey: 'weather', area: 'right', position: 0, config: {} },
+		{ widgetkey: 'upcomingEvents', area: 'right', position: 1, config: {} },
+		{ widgetkey: 'whoToFollow', area: 'right', position: 2, config: {} },
+	]);
+});
+
+test('rows saved from a layout read back as the same layout', () => {
+	const layout = { left: [{ key: 'whoToFollow', config: {} }], right: [{ key: 'weather', config: {} }, { key: 'profile', config: {} }] } as const;
+	const checked = parseLayoutForSave(layout);
+	assert.ok(checked.ok);
+	assert.deepEqual(layoutFromRows(layoutToRows(checked.layout)), checked.layout);
+});
+
+test('a preview refuses unknown keys and ignores a forged config', () => {
+	assert.equal(parsePlacedWidget('notAWidget', {}), null);
+	assert.equal(parsePlacedWidget(42, {}), null);
+	assert.deepEqual(parsePlacedWidget('weather', { sql: 'drop table' }), { key: 'weather', config: {} });
+});
+
+test('editor moves: up, down, across, remove and add', () => {
+	let layout = moveWidgetBy(DEFAULT_LAYOUT, 'upcomingEvents', -1);
+	assert.deepEqual(keys(layout.right), ['upcomingEvents', 'weather', 'whoToFollow']);
+
+	layout = moveWidgetBy(layout, 'upcomingEvents', -1);
+	assert.deepEqual(keys(layout.right), ['upcomingEvents', 'weather', 'whoToFollow'], 'already at the top');
+
+	layout = moveToOtherColumn(layout, 'weather');
+	assert.deepEqual(keys(layout.left), ['profile', 'weather']);
+	assert.deepEqual(keys(layout.right), ['upcomingEvents', 'whoToFollow']);
+
+	layout = removeWidget(layout, 'profile');
+	assert.deepEqual(unplacedWidgets(layout), ['profile']);
+
+	layout = addWidget(layout, 'profile', 'right');
+	assert.deepEqual(keys(layout.right), ['upcomingEvents', 'whoToFollow', 'profile']);
+	assert.deepEqual(addWidget(layout, 'profile', 'left'), layout, 'a placed widget is not added twice');
+	assert.deepEqual(keys(DEFAULT_LAYOUT.right), ['weather', 'upcomingEvents', 'whoToFollow'], 'moves never change the original');
+});
+
+test('dragging to a position clamps to the column', () => {
+	const layout = moveWidgetTo(DEFAULT_LAYOUT, 'profile', 'right', 99);
+	assert.deepEqual(keys(layout.left), []);
+	assert.deepEqual(keys(layout.right), ['weather', 'upcomingEvents', 'whoToFollow', 'profile']);
 });

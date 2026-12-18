@@ -1,6 +1,9 @@
+import { z } from 'zod';
 import type { DashboardArea, DashboardLayout, PlacedWidget } from '@/lib/models/dashboard';
 import { DEFAULT_LAYOUT } from './defaultLayout';
 import { isWidgetKey, WIDGETS } from './widgets';
+
+export const MAX_WIDGETS_PER_COLUMN = 12;
 
 export type StoredWidgetRow = {
 	widgetkey: string;
@@ -22,13 +25,58 @@ export const layoutFromRows = (rows: StoredWidgetRow[]): DashboardLayout => {
 	const ordered = [...rows].sort((a, b) => a.position - b.position);
 
 	for (const row of ordered) {
-		if (!isWidgetKey(row.widgetkey) || !isArea(row.area) || seen.has(row.widgetkey)) continue;
-		if (!WIDGETS[row.widgetkey].available()) continue;
+		const widget = parsePlacedWidget(row.widgetkey, row.config);
+		if (!widget || !isArea(row.area) || seen.has(widget.key)) continue;
 
-		seen.add(row.widgetkey);
-		const widget: PlacedWidget = { key: row.widgetkey, config: WIDGETS[row.widgetkey].parseConfig(row.config) };
+		seen.add(widget.key);
 		layout[row.area].push(widget);
 	}
 
 	return layout;
 };
+
+const columnSchema = z.array(z.object({ key: z.string(), config: z.unknown() }));
+const layoutSchema = z.object({ left: columnSchema, right: columnSchema });
+
+export type LayoutCheck = { ok: true; layout: DashboardLayout } | { ok: false; error: string };
+
+// Checks a layout sent by the browser before it is saved: known and available widgets only,
+// each placed once, at most MAX_WIDGETS_PER_COLUMN per column, every config re-parsed.
+export const parseLayoutForSave = (input: unknown): LayoutCheck => {
+	const parsed = layoutSchema.safeParse(input);
+	if (!parsed.success) return { ok: false, error: 'That layout is not valid.' };
+
+	const layout: DashboardLayout = { left: [], right: [] };
+	const seen = new Set<string>();
+
+	for (const area of ['left', 'right'] as const) {
+		const column = parsed.data[area];
+		if (column.length > MAX_WIDGETS_PER_COLUMN) {
+			return { ok: false, error: `A column can hold at most ${MAX_WIDGETS_PER_COLUMN} widgets.` };
+		}
+
+		for (const entry of column) {
+			const widget = parsePlacedWidget(entry.key, entry.config);
+			if (!widget) return { ok: false, error: 'That layout has a widget that is not available.' };
+			if (seen.has(widget.key)) return { ok: false, error: 'Each widget can be placed only once.' };
+
+			seen.add(widget.key);
+			layout[area].push(widget);
+		}
+	}
+
+	return { ok: true, layout };
+};
+
+// A widget key and config from the browser, or null when the key is unknown or unavailable.
+// The config always goes through the widget's parseConfig, so a forged one can't reach a load.
+export const parsePlacedWidget = (key: unknown, config: unknown): PlacedWidget | null => {
+	if (!isWidgetKey(key) || !WIDGETS[key].available()) return null;
+	return { key, config: WIDGETS[key].parseConfig(config) };
+};
+
+export type WidgetRowInput = { widgetkey: string; area: DashboardArea; position: number; config: PlacedWidget['config'] };
+
+export const layoutToRows = (layout: DashboardLayout): WidgetRowInput[] =>
+	(['left', 'right'] as const).flatMap((area) =>
+		layout[area].map((widget, position) => ({ widgetkey: widget.key, area, position, config: widget.config })));

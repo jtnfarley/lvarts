@@ -49,6 +49,9 @@ export default function UserMenu(props: { avatarUrl?: string, displayName?: stri
                     <Link href="/pages" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
                         Your Pages
                     </Link>
+                    <Link href="/home?edit=1" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
+                        Customize Home
+                    </Link>
                     <Link href="/settings" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
                         Settings
                     </Link>
