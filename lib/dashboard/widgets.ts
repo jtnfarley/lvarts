@@ -1,4 +1,6 @@
 import { isGenre, type Genre } from '@/constants/genres';
+import { isMedium } from '@/constants/mediums';
+import { SHOW_LINEUP } from '@/constants/features';
 import type { WidgetConfigs, WidgetKey } from '@/lib/models/dashboard';
 
 // What the editor and the save check need to know about each widget. Plain data and pure
@@ -25,7 +27,7 @@ const fieldsOf = (raw: unknown): Record<string, unknown> =>
 
 const booleanOr = (value: unknown, fallback: boolean): boolean => (typeof value === 'boolean' ? value : fallback);
 
-const oneOf = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
+const oneOf = <T extends string | number>(value: unknown, allowed: readonly T[], fallback: T): T =>
 	allowed.find((option) => option === value) ?? fallback;
 
 const integerIn = (value: unknown, { min, max }: { min: number; max: number }, fallback: number): number =>
@@ -47,6 +49,14 @@ const EVENTS_DEFAULTS: WidgetConfigs['upcomingEvents'] = {
 };
 
 const SUGGEST_DEFAULTS: WidgetConfigs['whoToFollow'] = { suggest: 'both', count: 5 };
+
+const CALENDAR_DEFAULTS: WidgetConfigs['myCalendar'] = { include: 'both', count: 5 };
+const ART_DEFAULTS: WidgetConfigs['likedArt'] = { medium: 'all', count: 6 };
+const RADIO_DEFAULTS: WidgetConfigs['radioToLive'] = { withinDays: 60 };
+
+// A timestamp the browser sent back; anything that isn't a valid date means "never dismissed".
+const isoTimeOrNull = (value: unknown): string | null =>
+	typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? new Date(value).toISOString() : null;
 
 export const WIDGETS: { [K in WidgetKey]: WidgetDef<K> } = {
 	profile: {
@@ -109,6 +119,59 @@ export const WIDGETS: { [K in WidgetKey]: WidgetDef<K> } = {
 		title: 'Your pages',
 		description: 'The pages you own or manage, and a shortcut to create one.',
 		sourceLabel: 'Your pages',
+		available: always,
+		defaultConfig: {},
+		parseConfig: noSettings,
+	},
+	myCalendar: {
+		title: 'My calendar',
+		description: 'Your upcoming Going and Interested events, with a link to sync them to your calendar app.',
+		sourceLabel: 'Your Going and Interested',
+		available: always,
+		defaultConfig: CALENDAR_DEFAULTS,
+		parseConfig: (raw) => {
+			const fields = fieldsOf(raw);
+			return {
+				include: oneOf(fields.include, ['going', 'both'], CALENDAR_DEFAULTS.include),
+				count: integerIn(fields.count, EVENT_COUNT, CALENDAR_DEFAULTS.count),
+			};
+		},
+	},
+	likedArt: {
+		title: 'Liked art wall',
+		description: 'A grid of the images you liked, newest first.',
+		sourceLabel: 'Your likes',
+		available: always,
+		defaultConfig: ART_DEFAULTS,
+		parseConfig: (raw) => {
+			const fields = fieldsOf(raw);
+			return {
+				medium: isMedium(fields.medium) ? fields.medium : ART_DEFAULTS.medium,
+				count: oneOf(fields.count, [6, 9], ART_DEFAULTS.count),
+			};
+		},
+	},
+	headsUp: {
+		title: 'Heads up',
+		description: 'Changes to events you marked: sold out, new price, new time, new venue, new acts.',
+		sourceLabel: 'Your Going and Interested',
+		available: always,
+		defaultConfig: { dismissedBefore: null },
+		parseConfig: (raw) => ({ dismissedBefore: isoTimeOrNull(fieldsOf(raw).dismissedBefore) }),
+	},
+	radioToLive: {
+		title: 'Radio to live',
+		description: 'Artists you hearted on the radio who have a show coming up.',
+		sourceLabel: 'Your radio hearts',
+		// Shows are found through event lineups, which members can't fill in yet.
+		available: () => SHOW_LINEUP,
+		defaultConfig: RADIO_DEFAULTS,
+		parseConfig: (raw) => ({ withinDays: oneOf(fieldsOf(raw).withinDays, [30, 60, 90], RADIO_DEFAULTS.withinDays) }),
+	},
+	nextUp: {
+		title: 'Next up',
+		description: 'A countdown to the next event you are going to, with tickets and directions.',
+		sourceLabel: 'Your Going',
 		available: always,
 		defaultConfig: {},
 		parseConfig: noSettings,

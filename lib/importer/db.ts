@@ -3,6 +3,7 @@ import { saveTrustedPost } from '@/lib/posts/savePost';
 import { extractSourceUrl } from './postContent';
 import type { ExistingEvent, ImportStore } from './sync';
 import type { VenueLookup } from './venues';
+import { loadEventSnapshot, recordEventChanges } from '@/lib/events/eventChangeStore';
 
 export const CALENDAR_EMAIL = 'calendar@lvartandmusic.com';
 export const REJECTED_POST_TYPE = 'event_import_rejected';
@@ -84,7 +85,9 @@ export const createPrismaImportStore = (account: CalendarAccount): ImportStore =
 
 	update: async ({ existing, eventName, eventDate, content, sendToPending }) => {
 		if (eventName !== undefined || eventDate !== undefined) {
+			const before = await loadEventSnapshot(existing.eventId);
 			await prisma.events.update({ where: { id: existing.eventId }, data: { eventname: eventName, eventdate: eventDate } });
+			await recordEventChanges(existing.eventId, before);
 		}
 		await prisma.posts.update({
 			where: { id: existing.postId },

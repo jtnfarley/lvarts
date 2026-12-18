@@ -1,6 +1,7 @@
 'use server'
 
 import { isLoggedIn } from '@/app/data/currentUser';
+import { prisma } from '@/prisma';
 import { claimAiUse, type UsageRules } from '@/lib/aiUsage';
 import { parseLayoutForSave, parsePlacedWidget } from '@/lib/dashboard/layout';
 import { loadWidget } from '@/lib/dashboard/loadWidget';
@@ -52,4 +53,16 @@ export const loadWidgetPreview = async (key: unknown, config: unknown): Promise<
 	if (!claim.ok) return { ok: false, error: 'Too many previews today. Please try again tomorrow.' };
 
 	return { ok: true, widget: await loadWidget(widget, viewer) };
+};
+
+// "Dismiss all" in Heads up: hides every change made until now. Only works once the widget is saved.
+export const dismissHeadsUp = async (): Promise<DashboardActionResult> => {
+	const userdetailsid = (await isLoggedIn())?.userdetails?.id;
+	if (!userdetailsid) return SIGN_IN_FIRST;
+
+	const { count } = await prisma.dashboardwidgets.updateMany({
+		where: { userdetailsid, widgetkey: 'headsUp' },
+		data: { config: { dismissedBefore: new Date().toISOString() }, updatedat: new Date() },
+	});
+	return count ? { ok: true } : { ok: false, error: 'Save your layout first, then dismiss.' };
 };

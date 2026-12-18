@@ -5,6 +5,11 @@ import WeatherView from "./widgets/WeatherView";
 import UpcomingEventsView from "./widgets/UpcomingEventsView";
 import WhoToFollowView from "./widgets/WhoToFollowView";
 import YourPagesView from "./widgets/YourPagesView";
+import MyCalendarView from "./widgets/MyCalendarView";
+import LikedArtView from "./widgets/LikedArtView";
+import HeadsUpView from "./widgets/HeadsUpView";
+import RadioToLiveView from "./widgets/RadioToLiveView";
+import NextUpView from "./widgets/NextUpView";
 
 // Renders a widget from its loaded data only, so it works on the server and in the editor.
 export default function WidgetView({ widget, viewer }: { widget: LoadedWidget; viewer: User }) {
@@ -19,6 +24,16 @@ export default function WidgetView({ widget, viewer }: { widget: LoadedWidget; v
 			return <WhoToFollowView data={widget.data} config={widget.config} viewer={viewer}/>;
 		case 'yourPages':
 			return <YourPagesView data={widget.data}/>;
+		case 'myCalendar':
+			return <MyCalendarView data={widget.data}/>;
+		case 'likedArt':
+			return <LikedArtView data={widget.data}/>;
+		case 'headsUp':
+			return <HeadsUpView data={widget.data}/>;
+		case 'radioToLive':
+			return <RadioToLiveView data={widget.data}/>;
+		case 'nextUp':
+			return <NextUpView data={widget.data}/>;
 	}
 }
 

@@ -117,7 +117,7 @@ export type EventBadgeSource = {
 
 const formatDollars = (cents: number): string => `$${cents % 100 === 0 ? cents / 100 : (cents / 100).toFixed(2)}`;
 
-const priceLabel = ({ pricetype, pricemin, pricemax }: EventBadgeSource): string | undefined => {
+export const priceLabel = ({ pricetype, pricemin, pricemax }: EventBadgeSource): string | undefined => {
 	if (pricetype === 'free') return 'Free';
 	if (pricetype === 'donation') return PRICE_TYPES.donation;
 	if (pricetype === 'fixed' && pricemin != null) return formatDollars(pricemin);

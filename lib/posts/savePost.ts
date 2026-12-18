@@ -4,6 +4,7 @@ import { pushPostActivity } from '@/lib/push';
 import { notifyMentionedUsers } from '@/app/data/postMentions';
 import { parsePostFiles } from '@/lib/posts/postImages';
 import type { EventFieldValues } from '@/lib/events/eventFields';
+import { loadEventSnapshot, recordEventChanges, recordLineupChange } from '@/lib/events/eventChangeStore';
 
 // Trusted: saves a post for whichever author the caller names, with NO authorization.
 // Only server code that has already decided who the author is (the AI bots, the event
@@ -255,10 +256,12 @@ const saveVenue = async (venueData:{venuename: string, address?: string}) => {
 }
 
 const saveLineup = async (eventid:number, pageIds:number[]) => {
+    const before = await prisma.eventlineup.findMany({ where: { eventid }, select: { pageid: true } })
     await prisma.$transaction([
         prisma.eventlineup.deleteMany({ where: { eventid } }),
         prisma.eventlineup.createMany({ data: pageIds.map((pageid, index) => ({ eventid, pageid, position: index + 1 })) }),
     ])
+    await recordLineupChange(eventid, before.map((row) => row.pageid), pageIds)
 }
 
 const saveEvent = async (eventData:{eventname:string, eventdate:Date, venueid:number, eventid?:number, eventfields?:EventFieldValues}) => {
@@ -267,6 +270,8 @@ const saveEvent = async (eventData:{eventname:string, eventdate:Date, venueid:nu
     let {eventid} = eventData;
 
     if (eventid) {
+        // Compared after the update so people who marked the event see what changed (Heads up).
+        const before = await loadEventSnapshot(eventid)
         await prisma.events.update({
             where: {
                 id: eventid
@@ -278,6 +283,7 @@ const saveEvent = async (eventData:{eventname:string, eventdate:Date, venueid:nu
                 ...eventfields
             }
         })
+        await recordEventChanges(eventid, before)
     } else {
         const event = await prisma.events.create({
             data:{

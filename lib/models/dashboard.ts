@@ -4,8 +4,11 @@ import type { CurrentWeather } from '@/app/data/weather';
 import type { ManagedPage } from '@/app/data/pages';
 import type { Genre } from '@/constants/genres';
 import type { RsvpStatus } from '@/lib/events/rsvp';
+import type { EventChangeField } from '@/lib/events/eventChanges';
+import type { Medium } from '@/constants/mediums';
 
-export type WidgetKey = 'profile' | 'weather' | 'upcomingEvents' | 'whoToFollow' | 'yourPages';
+export type WidgetKey = 'profile' | 'weather' | 'upcomingEvents' | 'whoToFollow' | 'yourPages'
+	| 'myCalendar' | 'likedArt' | 'headsUp' | 'radioToLive' | 'nextUp';
 
 export type DashboardArea = 'left' | 'right';
 
@@ -28,12 +31,23 @@ export type UpcomingEventsConfig = {
 export type SuggestKind = 'people' | 'pages' | 'both';
 export type WhoToFollowConfig = { suggest: SuggestKind; count: number };
 
+export type MyCalendarConfig = { include: 'going' | 'both'; count: number };
+export type LikedArtConfig = { medium: Medium | 'all'; count: 6 | 9 };
+// ISO time of the last "Dismiss all"; changes made before it are hidden.
+export type HeadsUpConfig = { dismissedBefore: string | null };
+export type RadioToLiveConfig = { withinDays: 30 | 60 | 90 };
+
 export type WidgetConfigs = {
 	profile: ProfileConfig;
 	weather: EmptyConfig;
 	upcomingEvents: UpcomingEventsConfig;
 	whoToFollow: WhoToFollowConfig;
 	yourPages: EmptyConfig;
+	myCalendar: MyCalendarConfig;
+	likedArt: LikedArtConfig;
+	headsUp: HeadsUpConfig;
+	radioToLive: RadioToLiveConfig;
+	nextUp: EmptyConfig;
 };
 
 export type UpcomingEventItem = {
@@ -64,12 +78,47 @@ export type SuggestedPage = {
 
 export type WhoToFollowData = { people: UserDetails[]; pages: SuggestedPage[] };
 
+export type CalendarItem = { postId: number; eventName: string | null; eventDate: Date; venueName: string | null; status: RsvpStatus };
+export type MyCalendarData = { events: CalendarItem[]; hasSyncLink: boolean };
+
+// The page the post was made as, or else its author.
+export type ArtCredit = { kind: 'page' | 'member'; name: string; handle: string };
+export type LikedArtItem = { postId: number; imageUrl: string; credit: ArtCredit };
+
+export type HeadsUpItem = {
+	id: number;
+	postId: number;
+	eventName: string | null;
+	field: EventChangeField;
+	oldvalue: string | null;
+	newvalue: string | null;
+	createdat: Date;
+};
+
+export type RadioToLiveItem = {
+	postId: number;
+	pageName: string;
+	pageHandle: string;
+	eventDate: Date;
+	venueName: string | null;
+	heartedTracks: number;
+};
+
+export type NextUpEvent = UpcomingEventItem & { ticketurl: string | null; address: string | null };
+// serverNow lets the countdown correct for a wrong clock on the member's device.
+export type NextUpData = { event: NextUpEvent | null; serverNow: Date };
+
 export type WidgetData = {
 	profile: SidebarProfile | null;
 	weather: CurrentWeather | null;
 	upcomingEvents: UpcomingEventsData;
 	whoToFollow: WhoToFollowData;
 	yourPages: ManagedPage[];
+	myCalendar: MyCalendarData;
+	likedArt: LikedArtItem[];
+	headsUp: HeadsUpItem[];
+	radioToLive: RadioToLiveItem[];
+	nextUp: NextUpData;
 };
 
 // One placed widget. Indexing by key keeps each key paired with its own config type.

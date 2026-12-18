@@ -23,7 +23,7 @@ export const buildAccountExport = async (userdetailsid: number) => {
 
     const handleSelect = { select: { handle: true } } as const;
 
-    const [posts, likes, following, followers, blocks, notifications, boosts, reports, deviceCount, settings, aiRequests, rsvps, pagesManaged, pagesFollowed, pageClaims, dashboardWidgets] =
+    const [posts, likes, following, followers, blocks, notifications, boosts, reports, deviceCount, settings, aiRequests, rsvps, pagesManaged, pagesFollowed, pageClaims, dashboardWidgets, calendarFeed] =
         await Promise.all([
             prisma.posts.findMany({
                 where: { id: { in: authored.map((row) => row.postid) } },
@@ -97,6 +97,7 @@ export const buildAccountExport = async (userdetailsid: number) => {
                 where: { userdetailsid },
                 orderBy: [{ area: 'asc' }, { position: 'asc' }],
             }),
+            prisma.calendarfeeds.findUnique({ where: { userdetailsid }, select: { createdat: true } }),
         ]);
 
     return {
@@ -208,5 +209,7 @@ export const buildAccountExport = async (userdetailsid: number) => {
         aiRequests: aiRequests.map((request) => ({ kind: request.kind, createdAt: request.createdat })),
         // Your home page layout; empty means you use the default.
         homePageWidgets: dashboardWidgets.map((widget) => ({ widget: widget.widgetkey, column: widget.area, position: widget.position, settings: widget.config })),
+        // Whether you have a private calendar link; the link itself works like a password, so it isn't included.
+        calendarSyncLink: calendarFeed ? { exists: true, createdAt: calendarFeed.createdat } : { exists: false },
     };
 };

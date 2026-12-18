@@ -1,5 +1,6 @@
 'use client'
 
+import { SHOW_LINEUP } from '@/constants/features';
 import { Controller, useForm } from "react-hook-form";
 import * as z from 'zod'
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -14,9 +15,6 @@ import AddEventLink from "../PostUi/AddEventLink";
 import EventFields from "./Fields/EventFields";
 import EventDetailsFields from "./Fields/EventDetailsFields";
 import LineupField from "./Fields/LineupField";
-
-// The lineup field is hidden for now; set to true to bring it back.
-const SHOW_LINEUP = false;
 import { parseEventFields } from "@/lib/events/eventFields";
 import { isEmptyPost } from "@/lib/posts/emptyPost";
 import AudioFields from "./Fields/AudioFields";

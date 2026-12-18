@@ -1,12 +1,14 @@
 'use client'
 
 import { GENRES, isGenre } from "@/constants/genres";
+import { isMedium, MEDIUMS } from "@/constants/mediums";
 import { EVENT_COUNT, MAX_WIDGET_GENRES, SUGGESTION_COUNT } from "@/lib/dashboard/widgets";
 import type { PlacedWidget, WidgetConfigs, WidgetKey } from "@/lib/models/dashboard";
 import { cn } from "@/lib/utils";
 
-export const hasSettings = (key: WidgetKey): boolean =>
-	key === 'profile' || key === 'upcomingEvents' || key === 'whoToFollow';
+const WITH_SETTINGS: readonly WidgetKey[] = ['profile', 'upcomingEvents', 'whoToFollow', 'myCalendar', 'likedArt', 'radioToLive'];
+
+export const hasSettings = (key: WidgetKey): boolean => WITH_SETTINGS.includes(key);
 
 // The settings form for one widget, shown inline under its toolbar in the editor.
 export default function WidgetSettings({ widget, onChange }: { widget: PlacedWidget; onChange: (widget: PlacedWidget) => void }) {
@@ -17,6 +19,12 @@ export default function WidgetSettings({ widget, onChange }: { widget: PlacedWid
 			return <UpcomingEventsSettings config={widget.config} onChange={(config) => onChange({ key: 'upcomingEvents', config })}/>;
 		case 'whoToFollow':
 			return <WhoToFollowSettings config={widget.config} onChange={(config) => onChange({ key: 'whoToFollow', config })}/>;
+		case 'myCalendar':
+			return <MyCalendarSettings config={widget.config} onChange={(config) => onChange({ key: 'myCalendar', config })}/>;
+		case 'likedArt':
+			return <LikedArtSettings config={widget.config} onChange={(config) => onChange({ key: 'likedArt', config })}/>;
+		case 'radioToLive':
+			return <RadioToLiveSettings config={widget.config} onChange={(config) => onChange({ key: 'radioToLive', config })}/>;
 		default:
 			return null;
 	}
@@ -141,5 +149,54 @@ function WhoToFollowSettings({ config, onChange }: SettingsProps<'whoToFollow'>)
 			</Group>
 			<CountSelect label="How many" value={config.count} range={SUGGESTION_COUNT} onChange={(count) => onChange({ ...config, count })}/>
 		</div>
+	);
+}
+
+function MyCalendarSettings({ config, onChange }: SettingsProps<'myCalendar'>) {
+	return (
+		<div className="flex flex-col gap-3">
+			<Group label="Show">
+				<Pill pressed={config.include === 'both'} onClick={() => onChange({ ...config, include: 'both' })}>Going and Interested</Pill>
+				<Pill pressed={config.include === 'going'} onClick={() => onChange({ ...config, include: 'going' })}>Going only</Pill>
+			</Group>
+			<CountSelect label="Events to show" value={config.count} range={EVENT_COUNT} onChange={(count) => onChange({ ...config, count })}/>
+			<p className="text-xs text-lvartsmusic-muted">Your calendar sync link follows the Show setting once you save.</p>
+		</div>
+	);
+}
+
+function LikedArtSettings({ config, onChange }: SettingsProps<'likedArt'>) {
+	return (
+		<div className="flex flex-col gap-3">
+			<label className="flex items-center gap-2 text-sm text-lvartsmusic-foreground">
+				Medium
+				<select
+					value={config.medium}
+					onChange={(event) => {
+						const medium = event.target.value;
+						onChange({ ...config, medium: isMedium(medium) ? medium : 'all' });
+					}}
+					className="rounded-md border border-lvartsmusic-border bg-lvartsmusic-card px-2 py-1"
+				>
+					<option value="all">All</option>
+					{Object.entries(MEDIUMS).map(([medium, label]) => <option key={medium} value={medium}>{label}</option>)}
+				</select>
+			</label>
+			<p className="text-xs text-lvartsmusic-muted">A medium only matches posts made as a visual artist page.</p>
+			<Group label="Images">
+				<Pill pressed={config.count === 6} onClick={() => onChange({ ...config, count: 6 })}>6</Pill>
+				<Pill pressed={config.count === 9} onClick={() => onChange({ ...config, count: 9 })}>9</Pill>
+			</Group>
+		</div>
+	);
+}
+
+function RadioToLiveSettings({ config, onChange }: SettingsProps<'radioToLive'>) {
+	return (
+		<Group label="Shows in the next">
+			{([30, 60, 90] as const).map((withinDays) => (
+				<Pill key={withinDays} pressed={config.withinDays === withinDays} onClick={() => onChange({ withinDays })}>{withinDays} days</Pill>
+			))}
+		</Group>
 	);
 }

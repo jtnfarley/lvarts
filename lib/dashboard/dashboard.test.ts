@@ -132,7 +132,8 @@ test('editor moves: up, down, across, remove and add', () => {
 	assert.deepEqual(keys(layout.right), ['upcomingEvents', 'whoToFollow']);
 
 	layout = removeWidget(layout, 'profile');
-	assert.deepEqual(unplacedWidgets(layout), ['profile', 'yourPages']);
+	// radioToLive is unavailable until lineups are switched on, so the library leaves it out.
+	assert.deepEqual(unplacedWidgets(layout), ['profile', 'yourPages', 'myCalendar', 'likedArt', 'headsUp', 'nextUp']);
 
 	layout = addWidget(layout, 'profile', 'right');
 	assert.deepEqual(keys(layout.right), ['upcomingEvents', 'whoToFollow', 'profile']);

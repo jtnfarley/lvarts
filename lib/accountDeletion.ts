@@ -186,6 +186,7 @@ const deleteProfileAndContent = async (
     });
     await tx.pushtokens.deleteMany({ where: { userdetailsid } });
     await tx.dashboardwidgets.deleteMany({ where: { userdetailsid } });
+    await tx.calendarfeeds.deleteMany({ where: { userdetailsid } });
     await tx.userdetailsurls.deleteMany({ where: { userdetailsid } });
     await tx.userdetails.delete({ where: { id: userdetailsid } });
 };

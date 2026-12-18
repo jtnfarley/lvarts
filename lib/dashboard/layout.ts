@@ -79,6 +79,11 @@ export const parsePlacedWidget = (key: unknown, config: unknown): PlacedWidget |
 		case 'upcomingEvents': return { key, config: WIDGETS.upcomingEvents.parseConfig(config) };
 		case 'whoToFollow': return { key, config: WIDGETS.whoToFollow.parseConfig(config) };
 		case 'yourPages': return { key, config: WIDGETS.yourPages.parseConfig(config) };
+		case 'myCalendar': return { key, config: WIDGETS.myCalendar.parseConfig(config) };
+		case 'likedArt': return { key, config: WIDGETS.likedArt.parseConfig(config) };
+		case 'headsUp': return { key, config: WIDGETS.headsUp.parseConfig(config) };
+		case 'radioToLive': return { key, config: WIDGETS.radioToLive.parseConfig(config) };
+		case 'nextUp': return { key, config: WIDGETS.nextUp.parseConfig(config) };
 	}
 };
 

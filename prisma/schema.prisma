@@ -93,6 +93,7 @@ model events {
   genres    String[]  @default([])
   eventrsvps eventrsvps[]
   eventlineup eventlineup[]
+  eventchanges eventchanges[]
 }
 
 // The artist pages playing an event, in billing order (position from 1).
@@ -139,6 +140,30 @@ model eventrsvps {
 
   @@unique([eventid, userdetailsid], map: "eventrsvps_event_user_unique")
   @@index([userdetailsid], map: "eventrsvps_userdetailsid_IX")
+}
+
+// A member's private calendar (.ics) link. Only a SHA-256 hash of the token is stored; making a
+// new link replaces the hash, so the old link stops working.
+model calendarfeeds {
+  id            Int         @id @default(autoincrement())
+  userdetailsid Int         @unique(map: "calendarfeeds_user_unique")
+  tokenhash     String      @unique(map: "calendarfeeds_tokenhash_unique") @db.VarChar
+  createdat     DateTime    @default(now()) @db.Timestamptz(6)
+  userdetails   userdetails @relation(fields: [userdetailsid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "calendarfeeds_userdetailsFK")
+}
+
+// A change to an event that people who marked it should hear about (lib/events/eventChanges.ts).
+// field is soldout, price, starttime, venue or lineup, checked in code; values are display text.
+model eventchanges {
+  id        Int      @id @default(autoincrement())
+  eventid   Int
+  field     String   @db.VarChar
+  oldvalue  String?  @db.VarChar
+  newvalue  String?  @db.VarChar
+  createdat DateTime @default(now()) @db.Timestamptz(6)
+  events    events   @relation(fields: [eventid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "eventchanges_eventFK")
+
+  @@index([eventid, createdat], map: "eventchanges_event_createdat_IX")
 }
 
 // A member's home page layout, one row per placed widget. No rows means the default layout.
@@ -383,6 +408,7 @@ model userdetails {
   pagefollows                                                                  pagefollows[]
   pageclaims                                                                   pageclaims[]
   dashboardwidgets                                                             dashboardwidgets[]
+  calendarfeeds                                                                calendarfeeds?
 
   @@index([displayname, handle], map: "name_IX")
 }
