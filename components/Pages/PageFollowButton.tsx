@@ -6,7 +6,8 @@ import { setPageFollow } from '@/app/actions/pages';
 
 const followerLabel = (count: number) => `${count} ${count === 1 ? 'follower' : 'followers'}`;
 
-export default function PageFollowButton(props: { pageId: number, signedIn: boolean, isFollowing: boolean, followers: number }) {
+// showFollowers false hides the count, e.g. in suggestion lists that don't load it.
+export default function PageFollowButton(props: { pageId: number, signedIn: boolean, isFollowing: boolean, followers: number, showFollowers?: boolean }) {
 	const { pageId, signedIn } = props;
 	const [isFollowing, setIsFollowing] = useState(props.isFollowing);
 	const [followers, setFollowers] = useState(props.followers);
@@ -36,7 +37,7 @@ export default function PageFollowButton(props: { pageId: number, signedIn: bool
 				? <button type='button' onClick={toggle} disabled={isSaving} aria-pressed={isFollowing} className={`${buttonClass} cursor-pointer disabled:opacity-50`}>{isFollowing ? 'Following' : 'Follow'}</button>
 				: <Link href='/' title='Sign in to follow this page' className={buttonClass}>Follow</Link>
 			}
-			<span className='text-sm text-lvartsmusic-muted'>{followerLabel(followers)}</span>
+			{props.showFollowers !== false && <span className='text-sm text-lvartsmusic-muted'>{followerLabel(followers)}</span>}
 			{error && <span className='text-sm text-rose-500'>{error}</span>}
 		</div>
 	);

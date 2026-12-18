@@ -1,20 +1,23 @@
 'use client'
 
+import { useState } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { BiChevronDown, BiChevronUp, BiMove, BiTransferAlt, BiX } from "react-icons/bi";
+import { BiChevronDown, BiChevronUp, BiCog, BiMove, BiTransferAlt, BiX } from "react-icons/bi";
 import { WIDGETS } from "@/lib/dashboard/widgets";
 import type { WidgetResult } from "@/lib/dashboard/loadSafely";
 import type { DashboardArea, LoadedWidget, PlacedWidget, WidgetKey } from "@/lib/models/dashboard";
 import type User from "@/lib/models/user";
 import { cn } from "@/lib/utils";
 import WidgetView, { WidgetError } from "./WidgetView";
+import WidgetSettings, { hasSettings } from "./WidgetSettings";
 
 export type WidgetActions = {
 	moveBy: (key: WidgetKey, delta: -1 | 1) => void;
 	moveToOtherColumn: (key: WidgetKey) => void;
 	remove: (key: WidgetKey) => void;
+	changeSettings: (widget: PlacedWidget) => void;
 };
 
 type ColumnProps = {
@@ -78,7 +81,9 @@ type WidgetProps = {
 
 function EditableWidget({ widget, result, viewer, actions, isFirst, isLast, otherColumnFull }: WidgetProps) {
 	const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: widget.key });
+	const [settingsOpen, setSettingsOpen] = useState(false);
 	const title = WIDGETS[widget.key].title;
+	const settingsId = `widget-settings-${widget.key}`;
 
 	return (
 		<div
@@ -108,10 +113,28 @@ function EditableWidget({ widget, result, viewer, actions, isFirst, isLast, othe
 				<button type="button" className={iconButton} onClick={() => actions.moveToOtherColumn(widget.key)} disabled={otherColumnFull} aria-label={`Move ${title} to the other column`} title="Move to other column">
 					<BiTransferAlt aria-hidden="true"/>
 				</button>
+				{hasSettings(widget.key) &&
+					<button
+						type="button"
+						className={cn(iconButton, settingsOpen && "text-lvartsmusic-foreground")}
+						onClick={() => setSettingsOpen((open) => !open)}
+						aria-expanded={settingsOpen}
+						aria-controls={settingsId}
+						aria-label={`${title} settings`}
+						title="Settings"
+					>
+						<BiCog aria-hidden="true"/>
+					</button>
+				}
 				<button type="button" className={iconButton} onClick={() => actions.remove(widget.key)} aria-label={`Remove ${title}`} title="Remove">
 					<BiX aria-hidden="true"/>
 				</button>
 			</div>
+			{settingsOpen &&
+				<div id={settingsId} className="lvartsmusic-card p-3">
+					<WidgetSettings widget={widget} onChange={actions.changeSettings}/>
+				</div>
+			}
 			<WidgetPreview result={result} viewer={viewer}/>
 		</div>
 	);

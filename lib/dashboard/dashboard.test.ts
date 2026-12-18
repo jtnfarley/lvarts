@@ -73,7 +73,7 @@ const widget = (key: string, config: unknown = {}) => ({ key, config });
 test('a valid layout is accepted for saving, with configs re-parsed', () => {
 	const result = parseLayoutForSave({ left: [widget('weather', { forged: true })], right: [widget('profile')] });
 	assert.ok(result.ok);
-	assert.deepEqual(result.layout, { left: [{ key: 'weather', config: {} }], right: [{ key: 'profile', config: {} }] });
+	assert.deepEqual(result.layout, { left: [{ key: 'weather', config: {} }], right: [{ key: 'profile', config: WIDGETS.profile.defaultConfig }] });
 });
 
 test('save refuses unknown keys, unavailable widgets and duplicates', (t) => {
@@ -100,10 +100,10 @@ test('save refuses a column over the cap', () => {
 
 test('a saved layout becomes rows with positions per column', () => {
 	assert.deepEqual(layoutToRows(DEFAULT_LAYOUT), [
-		{ widgetkey: 'profile', area: 'left', position: 0, config: {} },
+		{ widgetkey: 'profile', area: 'left', position: 0, config: WIDGETS.profile.defaultConfig },
 		{ widgetkey: 'weather', area: 'right', position: 0, config: {} },
-		{ widgetkey: 'upcomingEvents', area: 'right', position: 1, config: {} },
-		{ widgetkey: 'whoToFollow', area: 'right', position: 2, config: {} },
+		{ widgetkey: 'upcomingEvents', area: 'right', position: 1, config: WIDGETS.upcomingEvents.defaultConfig },
+		{ widgetkey: 'whoToFollow', area: 'right', position: 2, config: WIDGETS.whoToFollow.defaultConfig },
 	]);
 });
 
@@ -132,7 +132,7 @@ test('editor moves: up, down, across, remove and add', () => {
 	assert.deepEqual(keys(layout.right), ['upcomingEvents', 'whoToFollow']);
 
 	layout = removeWidget(layout, 'profile');
-	assert.deepEqual(unplacedWidgets(layout), ['profile']);
+	assert.deepEqual(unplacedWidgets(layout), ['profile', 'yourPages']);
 
 	layout = addWidget(layout, 'profile', 'right');
 	assert.deepEqual(keys(layout.right), ['upcomingEvents', 'whoToFollow', 'profile']);

@@ -1,4 +1,4 @@
-import type { DashboardArea, DashboardLayout, WidgetKey } from '@/lib/models/dashboard';
+import type { DashboardArea, DashboardLayout, PlacedWidget, WidgetKey } from '@/lib/models/dashboard';
 import { MAX_WIDGETS_PER_COLUMN, parsePlacedWidget } from './layout';
 import { isWidgetKey, WIDGETS } from './widgets';
 
@@ -60,3 +60,9 @@ export const addWidget = (layout: DashboardLayout, key: WidgetKey, area: Dashboa
 // The library: widgets that are available and not already placed, in registry order.
 export const unplacedWidgets = (layout: DashboardLayout): WidgetKey[] =>
 	Object.keys(WIDGETS).filter(isWidgetKey).filter((key) => WIDGETS[key].available() && !findWidget(layout, key));
+
+// Swaps in new settings for a placed widget, keeping its place.
+export const replaceWidget = (layout: DashboardLayout, widget: PlacedWidget): DashboardLayout => ({
+	left: layout.left.map((placed) => (placed.key === widget.key ? widget : placed)),
+	right: layout.right.map((placed) => (placed.key === widget.key ? widget : placed)),
+});

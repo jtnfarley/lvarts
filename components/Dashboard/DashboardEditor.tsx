@@ -23,11 +23,12 @@ import {
 	moveWidgetBy,
 	moveWidgetTo,
 	removeWidget,
+	replaceWidget,
 	unplacedWidgets,
 } from "@/lib/dashboard/editLayout";
 import { isWidgetKey, WIDGETS } from "@/lib/dashboard/widgets";
 import type { WidgetResult } from "@/lib/dashboard/loadSafely";
-import type { DashboardArea, DashboardLayout, LoadedWidget, WidgetKey } from "@/lib/models/dashboard";
+import type { DashboardArea, DashboardLayout, LoadedWidget, PlacedWidget, WidgetKey } from "@/lib/models/dashboard";
 import type User from "@/lib/models/user";
 import EditColumn, { type WidgetActions } from "./EditColumn";
 
@@ -41,6 +42,8 @@ type Props = {
 	// The composer and feed, shown dimmed and not interactive while editing.
 	children: React.ReactNode;
 };
+
+const PREVIEW_DELAY_MS = 300;
 
 const LEAVE_WARNING = 'You have unsaved changes to your home page. Leave without saving?';
 
@@ -74,32 +77,66 @@ export default function DashboardEditor({ initialLayout, initialIsDefault, initi
 		setDirty(true);
 	};
 
-	const loadMissing = async (next: DashboardLayout) => {
-		const missing = [...next.left, ...next.right].filter((widget) => !results[widget.key]);
-		await Promise.all(missing.map(async (widget) => {
-			const preview = await loadWidgetPreview(widget.key, widget.config);
-			if (!preview.ok) setError(preview.error);
-			setResults((current) => ({ ...current, [widget.key]: preview.ok ? preview.widget : { ok: false } }));
-		}));
+	// The latest preview request per widget, so a slow older answer can't overwrite a newer one.
+	const previewRequests = useRef(new Map<WidgetKey, number>());
+	const previewTimers = useRef(new Map<WidgetKey, ReturnType<typeof setTimeout>>());
+
+	useEffect(() => {
+		const timers = previewTimers.current;
+		return () => timers.forEach((timer) => clearTimeout(timer));
+	}, []);
+
+	// Never rejects: a failed preview shows the widget's error card and a message.
+	const preview = async (widget: PlacedWidget) => {
+		const requestId = (previewRequests.current.get(widget.key) ?? 0) + 1;
+		previewRequests.current.set(widget.key, requestId);
+		let result: WidgetResult<LoadedWidget> = { ok: false };
+		try {
+			const answer = await loadWidgetPreview(widget.key, widget.config);
+			if (answer.ok) result = answer.widget;
+			else setError(answer.error);
+		} catch (previewError) {
+			console.error('Widget preview failed', previewError);
+			setError('That widget could not be loaded. Please try again.');
+		}
+		if (previewRequests.current.get(widget.key) !== requestId) return;
+		setResults((current) => ({ ...current, [widget.key]: result }));
+	};
+
+	// Loads widgets that have no data yet, or data loaded with other settings.
+	const refreshPreviews = async (next: DashboardLayout) => {
+		const stale = [...next.left, ...next.right].filter((widget) => {
+			const result = results[widget.key];
+			return !result || (result.ok && JSON.stringify(result.data.config) !== JSON.stringify(widget.config));
+		});
+		await Promise.all(stale.map(preview));
 	};
 
 	const add = async (key: WidgetKey, area: DashboardArea) => {
 		const next = addWidget(layout, key, area);
 		change(next);
-		await loadMissing(next);
+		await refreshPreviews(next);
+	};
+
+	// Settings changes come in bursts (clicking through pills), so the preview waits for a pause.
+	const changeSettings = (widget: PlacedWidget) => {
+		change(replaceWidget(layout, widget));
+		clearTimeout(previewTimers.current.get(widget.key));
+		previewTimers.current.set(widget.key, setTimeout(() => void preview(widget), PREVIEW_DELAY_MS));
 	};
 
 	const actions: WidgetActions = {
 		moveBy: (key, delta) => change(moveWidgetBy(layout, key, delta)),
 		moveToOtherColumn: (key) => change(moveToOtherColumn(layout, key)),
 		remove: (key) => change(removeWidget(layout, key)),
+		changeSettings,
 	};
 
 	const reset = async () => {
 		setLayout(DEFAULT_LAYOUT);
 		setIsDefault(true);
 		setDirty(true);
-		await loadMissing(DEFAULT_LAYOUT);
+		await refreshPreviews(DEFAULT_LAYOUT);
 	};
 
 	const leave = () => {

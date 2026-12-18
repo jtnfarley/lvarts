@@ -13,8 +13,9 @@ import SignOut from '@/components/auth/buttons/SignOut';
 import ReportButton from '@/components/PostUi/ReportButton';
 import BlockButton from '@/components/PostUi/BlockButton';
 
-export default function Profile(props:{profile:SidebarProfile, user:User, getUpdatedProfile?:Function, theme?:'lvartsmusic'}) {
-	const { profile, user, theme } = props;
+// The show flags are the home page profile widget's settings; everywhere else shows everything.
+export default function Profile(props:{profile:SidebarProfile, user:User, getUpdatedProfile?:Function, theme?:'lvartsmusic', showBio?:boolean, showPostCount?:boolean, showLinks?:boolean}) {
+	const { profile, user, showBio = true, showPostCount = true, showLinks = true } = props;
 	const [biohtml, setBioHtml] = useState('');
 	const avatarSrc = (profile && profile.userdir && profile.avatar) ?
 		`${imageUrl}/${profile.userdir}/${profile.avatar}` :
@@ -72,15 +73,17 @@ export default function Profile(props:{profile:SidebarProfile, user:User, getUpd
                 }
             </div>
 
-            {biohtml &&
+            {showBio && biohtml &&
                 <div className="mt-3 text-center text-sm text-lvartsmusic-muted" dangerouslySetInnerHTML={{ __html: biohtml }} />
             }
 
-            <div className="mt-4 text-center text-sm text-lvartsmusic-muted">
-                <strong className="text-lvartsmusic-foreground">{profile.postcount || 0}</strong> posts
-            </div>
+            {showPostCount &&
+                <div className="mt-4 text-center text-sm text-lvartsmusic-muted">
+                    <strong className="text-lvartsmusic-foreground">{profile.postcount || 0}</strong> posts
+                </div>
+            }
 
-            {profile.urls && profile.urls.length > 0 &&
+            {showLinks && profile.urls && profile.urls.length > 0 &&
                 <div className="mt-6">
                     <h2 className="text-xs font-bold uppercase tracking-wide text-lvartsmusic-muted">Links</h2>
                     <div className="mt-2 space-y-1 text-center text-sm">

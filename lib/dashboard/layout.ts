@@ -72,7 +72,14 @@ export const parseLayoutForSave = (input: unknown): LayoutCheck => {
 // The config always goes through the widget's parseConfig, so a forged one can't reach a load.
 export const parsePlacedWidget = (key: unknown, config: unknown): PlacedWidget | null => {
 	if (!isWidgetKey(key) || !WIDGETS[key].available()) return null;
-	return { key, config: WIDGETS[key].parseConfig(config) };
+	// One case per widget so each key stays paired with its own config type.
+	switch (key) {
+		case 'profile': return { key, config: WIDGETS.profile.parseConfig(config) };
+		case 'weather': return { key, config: WIDGETS.weather.parseConfig(config) };
+		case 'upcomingEvents': return { key, config: WIDGETS.upcomingEvents.parseConfig(config) };
+		case 'whoToFollow': return { key, config: WIDGETS.whoToFollow.parseConfig(config) };
+		case 'yourPages': return { key, config: WIDGETS.yourPages.parseConfig(config) };
+	}
 };
 
 export type WidgetRowInput = { widgetkey: string; area: DashboardArea; position: number; config: PlacedWidget['config'] };
