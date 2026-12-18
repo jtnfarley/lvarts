@@ -36,6 +36,12 @@ export default async function Settings() {
 		<div className="rounded-box lvartsmusic-card p-3 md:p-5">
 			<h1 className="text-2xl font-bold">Settings</h1>
 			<section className="mt-6">
+				<h2 className="text-lg font-semibold">Membership</h2>
+				<p className="mt-1 text-sm">
+					<Link href="/settings/plan" className="text-lvartsmusic-accent underline">Your plan, usage and billing</Link>
+				</p>
+			</section>
+			<section className="mt-8">
 				<h2 className="text-lg font-semibold">Push notifications</h2>
 				<p className="mt-1 text-sm text-lvartsmusic-muted">
 					Choose which activity sends a push to the mobile app. Your notifications list on the site

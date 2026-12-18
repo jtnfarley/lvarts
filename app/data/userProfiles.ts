@@ -2,6 +2,8 @@ import type SidebarProfile from '@/lib/models/sidebarProfile'
 import { prisma } from '@/prisma'
 import { hasBlocked } from '@/lib/blocks'
 import { isLoggedIn } from './currentUser'
+import { loadPlanKey } from '@/lib/plans/quota'
+import { PLANS } from '@/lib/plans/plans'
 
 export const getSidebarProfile = async (handle:string): Promise<SidebarProfile | null> => {
     const profile = await prisma.userdetails.findFirst({
@@ -48,10 +50,12 @@ export const getSidebarProfile = async (handle:string): Promise<SidebarProfile |
 
     const viewerId = (await isLoggedIn())?.userdetails?.id
     const isBlocked = viewerId ? await hasBlocked(viewerId, profile.id) : false
+    const planBadge = PLANS[await loadPlanKey(profile.id)].badge
 
     return {
         ...profile,
         isBlocked,
+        planBadge,
         followers: [],
         following: [],
         postcount,

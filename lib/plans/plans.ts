@@ -1,4 +1,4 @@
-import type { PlanDef, PlanKey } from '@/lib/models/plans';
+import type { PlanBadge, PlanDef, PlanKey } from '@/lib/models/plans';
 
 // The membership plans. They live in code, so changing a limit needs no migration.
 // Browser-safe: the pricing page and forms import it too.
@@ -50,6 +50,12 @@ export const PLANS: Record<PlanKey, PlanDef> = {
 		},
 		badge: 'venue',
 	},
+};
+
+// The owner's plan badge on a page they own. The Venue & Business badge only shows on a page an admin verified.
+export const pageBadge = (ownerPlan: PlanKey, verified: boolean): PlanBadge | null => {
+	const badge = PLANS[ownerPlan].badge;
+	return badge === 'venue' && !verified ? null : badge;
 };
 
 export const isPlanKey = (value: unknown): value is PlanKey => typeof value === 'string' && Object.hasOwn(PLANS, value);

@@ -13,13 +13,15 @@ export type PlanLimits = {
 	feedBoostsPerMonth: number;
 };
 
+export type PlanBadge = 'supporter' | 'artist' | 'venue';
+
 export type PlanDef = {
 	key: PlanKey;
 	name: string;
 	priceMonthlyCents: number;
 	priceYearlyCents: number;
 	limits: PlanLimits;
-	badge: 'supporter' | 'artist' | 'venue' | null;
+	badge: PlanBadge | null;
 };
 
 // The kinds of item a plan limits. Events and ordinary posts are never limited.
@@ -37,4 +39,19 @@ export type SubscriptionState = {
 	status: string;
 	graceuntil: Date | null;
 	compuntil: Date | null;
+};
+
+// One limited kind on /settings/plan: limit null means unlimited.
+export type PlanUsage = { kind: QuotaKind; used: number; limit: number | null };
+
+// What /settings/plan shows about the member's plan; dates are null when they don't apply.
+export type Membership = {
+	planKey: PlanKey;
+	status: string | null; // null: no subscription row
+	interval: string | null;
+	currentPeriodEnd: Date | null;
+	graceUntil: Date | null;
+	compUntil: Date | null;
+	hasBillingAccount: boolean;
+	paysThroughStripe: boolean;
 };

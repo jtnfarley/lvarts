@@ -12,6 +12,7 @@ import Avatar from '@/components/shared/Avatar';
 import SignOut from '@/components/auth/buttons/SignOut';
 import ReportButton from '@/components/PostUi/ReportButton';
 import BlockButton from '@/components/PostUi/BlockButton';
+import PlanBadge from '@/components/shared/PlanBadge'
 
 // The show flags are the home page profile widget's settings; everywhere else shows everything.
 export default function Profile(props:{profile:SidebarProfile, user:User, getUpdatedProfile?:Function, theme?:'lvartsmusic', showBio?:boolean, showPostCount?:boolean, showLinks?:boolean}) {
@@ -68,6 +69,7 @@ export default function Profile(props:{profile:SidebarProfile, user:User, getUpd
                 <p className="truncate text-base font-bold text-lvartsmusic-foreground">
                     {profile.displayname || (profile.handle ? `@${profile.handle}` : '')}
                 </p>
+                {profile.planBadge && <PlanBadge badge={profile.planBadge} />}
                 {profile.handle &&
                     <p className="text-sm text-lvartsmusic-muted">@{profile.handle}</p>
                 }

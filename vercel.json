@@ -12,6 +12,12 @@
       "timezone": "America/New_York",
       "path": "/api/cron/import-events",
       "requestMethod": "GET"
+    },
+    "plan-grace": {
+      "schedule": "0 6 * * *",
+      "timezone": "America/New_York",
+      "path": "/api/cron/plans",
+      "requestMethod": "GET"
     }
   }
 }

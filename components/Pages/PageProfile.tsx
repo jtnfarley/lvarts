@@ -9,6 +9,8 @@ import type { getPageByHandle } from '@/app/data/pages';
 import ReportButton from '@/components/PostUi/ReportButton';
 import PageFollowButton from './PageFollowButton';
 import ClaimPageButton from './ClaimPageButton';
+import PlanBadge from '@/components/shared/PlanBadge';
+import type { PlanBadge as PlanBadgeKind } from '@/lib/models/plans';
 
 type Page = NonNullable<Awaited<ReturnType<typeof getPageByHandle>>>;
 
@@ -16,8 +18,8 @@ const tagLabel = (tag: string): string | undefined =>
 	(Object.hasOwn(GENRES, tag) ? GENRES[tag as keyof typeof GENRES] : undefined) ?? (Object.hasOwn(MEDIUMS, tag) ? MEDIUMS[tag as keyof typeof MEDIUMS] : undefined);
 
 // The public header of a page; its posts and events are listed below it by the route.
-export default function PageProfile(props: { page: Page, canManage: boolean, signedIn: boolean, follow: { followers: number, isFollowing: boolean } }) {
-	const { page, canManage, signedIn, follow } = props;
+export default function PageProfile(props: { page: Page, canManage: boolean, signedIn: boolean, follow: { followers: number, isFollowing: boolean }, badge: PlanBadgeKind | null }) {
+	const { page, canManage, signedIn, follow, badge } = props;
 	const banner = pageImageUrl(page.id, page.banner);
 	const tags = [...page.genres, ...page.mediums].flatMap((tag) => tagLabel(tag) ?? []);
 	const links = readPageLinks(page.links);
@@ -44,6 +46,7 @@ export default function PageProfile(props: { page: Page, canManage: boolean, sig
 					<h1 className='flex items-center gap-1.5 text-2xl font-bold'>
 						{page.name}
 						{page.verified && <BiSolidBadgeCheck className='text-sky-500' title='Verified' aria-label='Verified'/>}
+						{badge && <PlanBadge badge={badge}/>}
 					</h1>
 					<p className='text-sm text-lvartsmusic-muted'>
 						@{page.handle} · {isPageType(page.type) ? PAGE_TYPES[page.type] : 'Page'}{page.homearea && ` · ${page.homearea}`}

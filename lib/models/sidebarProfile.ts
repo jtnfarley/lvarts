@@ -1,3 +1,5 @@
+import type { PlanBadge } from '@/lib/models/plans'
+
 export default interface SidebarProfile {
     id: number
     userid: number
@@ -12,6 +14,8 @@ export default interface SidebarProfile {
     postcount: number
     followerscount: number
     followingcount: number
+    // The member's paid plan badge, when they have one.
+    planBadge?: PlanBadge | null
     // Whether the logged-in viewer has blocked this user.
     isBlocked?: boolean
     urls: {
