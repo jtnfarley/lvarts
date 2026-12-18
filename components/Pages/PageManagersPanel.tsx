@@ -3,18 +3,18 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { addPageManager, deletePage, removePageManager, transferPageOwnership } from '@/app/actions/pages';
+import { addPageManager, deletePage, removePageManager } from '@/app/actions/pages';
 import type { PageManager } from '@/app/data/pages';
 import Avatar from '@/components/shared/Avatar';
 import imageUrl from '@/constants/imageUrl';
 
-type Result = { ok: true } | { ok: false; error: string };
+type Result = { ok: true } | { ok: false; error: string; upgrade?: true };
 
 export default function PageManagersPanel(props: { pageId: number, pageName: string, managers: PageManager[], viewerId: number, isOwner: boolean }) {
 	const { pageId, pageName, managers, viewerId, isOwner } = props;
 	const router = useRouter();
 	const [handle, setHandle] = useState('');
-	const [error, setError] = useState<string>();
+	const [error, setError] = useState<{ message: string; upgrade?: true }>();
 	const [isBusy, setIsBusy] = useState(false);
 
 	const run = async (action: () => Promise<Result>, after: () => void, confirmText?: string) => {
@@ -24,10 +24,10 @@ export default function PageManagersPanel(props: { pageId: number, pageName: str
 		try {
 			const result = await action();
 			if (result.ok) after();
-			else setError(result.error);
+			else setError({ message: result.error, upgrade: result.upgrade });
 		} catch (actionError) {
 			console.error('Page manager action failed', actionError);
-			setError('Something went wrong. Please try again.');
+			setError({ message: 'Something went wrong. Please try again.' });
 		} finally {
 			setIsBusy(false);
 		}
@@ -46,15 +46,9 @@ export default function PageManagersPanel(props: { pageId: number, pageName: str
 							</span>
 						</Link>
 						{isOwner && manager.role === 'manager' &&
-							<>
-								<button type='button' disabled={isBusy} className='text-sm underline' onClick={() => run(() => transferPageOwnership(pageId, manager.userdetailsid), () => router.refresh(),
-									`Make ${manager.displayname ?? manager.handle} the owner of ${pageName}? You will stay on as a manager.`)}>
-									Make owner
-								</button>
-								<button type='button' disabled={isBusy} className='text-sm text-rose-500' onClick={() => run(() => removePageManager(pageId, manager.userdetailsid), () => router.refresh())}>
-									Remove
-								</button>
-							</>
+							<button type='button' disabled={isBusy} className='text-sm text-rose-500' onClick={() => run(() => removePageManager(pageId, manager.userdetailsid), () => router.refresh())}>
+								Remove
+							</button>
 						}
 						{!isOwner && manager.userdetailsid === viewerId &&
 							<button type='button' disabled={isBusy} className='text-sm text-rose-500' onClick={() => run(() => removePageManager(pageId, viewerId), () => router.push('/pages'), `Stop managing ${pageName}?`)}>
@@ -75,7 +69,7 @@ export default function PageManagersPanel(props: { pageId: number, pageName: str
 				</form>
 			}
 
-			{error && <p className='text-sm text-rose-500'>{error}</p>}
+			{error && <p className='text-sm text-rose-500'>{error.message}{error.upgrade && <> <Link href='/pricing' className='underline'>See plans</Link></>}</p>}
 
 			{isOwner &&
 				<div className='border-t border-lvartsmusic-border pt-4'>

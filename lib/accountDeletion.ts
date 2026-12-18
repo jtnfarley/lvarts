@@ -157,7 +157,7 @@ const deleteProfileAndContent = async (
     });
     const eventIds = events.flatMap((post) => (post.eventid === null ? [] : [post.eventid]));
 
-    await handOverOrDeletePages(tx, userdetailsid, cleanup);
+    await deleteOwnedPages(tx, userdetailsid, cleanup);
 
     // Others' marks on the user's events go with the event rows (cascade); an event still used by another post keeps them.
     await tx.eventrsvps.deleteMany({ where: { userdetailsid } });
@@ -187,26 +187,19 @@ const deleteProfileAndContent = async (
     await tx.pushtokens.deleteMany({ where: { userdetailsid } });
     await tx.dashboardwidgets.deleteMany({ where: { userdetailsid } });
     await tx.calendarfeeds.deleteMany({ where: { userdetailsid } });
+    await tx.subscriptions.deleteMany({ where: { userdetailsid } });
+    await tx.planlimitoverrides.deleteMany({ where: { userdetailsid } });
     await tx.userdetailsurls.deleteMany({ where: { userdetailsid } });
     await tx.userdetails.delete({ where: { id: userdetailsid } });
 };
 
-// A page the user owns goes to its longest-serving manager; with no other manager it is
-// deleted. The page's images are in its own folder, so they survive a hand-over.
-const handOverOrDeletePages = async (tx: Prisma.TransactionClient, userdetailsid: number, cleanup: ExternalCleanup) => {
+// A page has one owner for its whole life, so the pages the user owns are deleted with the
+// account. Posts made as them stay with their authors (posts.pageid is set to null).
+const deleteOwnedPages = async (tx: Prisma.TransactionClient, userdetailsid: number, cleanup: ExternalCleanup) => {
     const owned = await tx.pagemanagers.findMany({ where: { userdetailsid, role: 'owner' }, select: { pageid: true } });
     for (const { pageid } of owned) {
-        const successor = await tx.pagemanagers.findFirst({
-            where: { pageid, userdetailsid: { not: userdetailsid } },
-            orderBy: { createdat: 'asc' },
-            select: { id: true },
-        });
-        if (successor) {
-            await tx.pagemanagers.update({ where: { id: successor.id }, data: { role: 'owner' } });
-        } else {
-            await tx.pages.delete({ where: { id: pageid } });
-            cleanup.pageFolders.push(pageFolder(pageid));
-        }
+        await tx.pages.delete({ where: { id: pageid } });
+        cleanup.pageFolders.push(pageFolder(pageid));
     }
     await tx.pagemanagers.deleteMany({ where: { userdetailsid } });
     await tx.pagefollows.deleteMany({ where: { userdetailsid } });

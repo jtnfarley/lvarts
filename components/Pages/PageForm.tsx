@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { createPage, updatePage } from '@/app/actions/pages';
@@ -34,6 +35,8 @@ export default function PageForm(props: { pageId?: number, handle?: string, init
 	const router = useRouter();
 	const [values, setValues] = useState(props.initial);
 	const [error, setError] = useState<string>();
+	// The member's plan refused the page, so the error links to /pricing.
+	const [upgrade, setUpgrade] = useState(false);
 	const [isSaving, setIsSaving] = useState(false);
 	const isVisualArtist = values.type === 'visual_artist';
 	const tagOptions: Record<string, string> = isVisualArtist ? MEDIUMS : GENRES;
@@ -54,7 +57,10 @@ export default function PageForm(props: { pageId?: number, handle?: string, init
 		setError(undefined);
 		try {
 			const result = pageId === undefined ? await createPage(values) : await updatePage(pageId, values);
-			if (!result.ok) return setError(result.error);
+			if (!result.ok) {
+				setUpgrade(Boolean(result.upgrade));
+				return setError(result.error);
+			}
 			router.push(`/p/${result.handle}`);
 			router.refresh();
 		} catch (saveError) {
@@ -150,7 +156,7 @@ export default function PageForm(props: { pageId?: number, handle?: string, init
 				</div>
 			</div>
 
-			{error && <div className='rounded border border-red-400 bg-red-100 px-3 py-2 text-sm text-red-700'>{error}</div>}
+			{error && <div className='rounded border border-red-400 bg-red-100 px-3 py-2 text-sm text-red-700'>{error}{upgrade && <> <Link href='/pricing' className='underline'>See plans</Link></>}</div>}
 			<button type='submit' disabled={isSaving} className='self-end rounded-full bg-orange px-4 py-1.5 font-semibold uppercase text-white cursor-pointer disabled:opacity-50'>
 				{pageId === undefined ? 'Create page' : 'Save'}
 			</button>

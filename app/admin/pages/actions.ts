@@ -6,6 +6,8 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '@/prisma';
 import { isAdmin } from '@/lib/auth/isAdmin';
 import { approvePageClaim } from '@/lib/pages/claims';
+import { checkQuota } from '@/lib/plans/quota';
+import { quotaMessage } from '@/lib/plans/quotaMessage';
 
 const requireAdmin = async () => {
 	if (!(await isAdmin())) notFound();
@@ -16,6 +18,13 @@ const isId = (value: unknown): value is number => typeof value === 'number' && N
 export async function approveClaim(claimId: number, formData: FormData): Promise<void> {
 	await requireAdmin();
 	if (!isId(claimId)) throw new Error('Unknown claim');
+
+	// The page will count against the claimer's plan.
+	const claim = await prisma.pageclaims.findUnique({ where: { id: claimId }, select: { userdetailsid: true } });
+	if (!claim) throw new Error('Unknown claim');
+	const quota = await checkQuota(claim.userdetailsid, 'page');
+	if (!quota.allowed) throw new Error(`Can't approve: the member is at their page limit. ${quotaMessage({ ...quota, limit: quota.limit ?? quota.used })}`);
+
 	await approvePageClaim(claimId, formData.get('verified') === 'on');
 	revalidatePath('/admin/pages');
 }

@@ -24,7 +24,9 @@
     "test:zine": "npx tsx --tsconfig scripts/tsconfig.json --test lib/zine/*.test.ts",
     "try-models": "npx tsx --env-file=.env --tsconfig scripts/tsconfig.json scripts/try-models.ts",
     "test:dashboard": "npx tsx --tsconfig scripts/tsconfig.json --test lib/dashboard/*.test.ts",
-    "test:widgets": "npx tsx --tsconfig scripts/tsconfig.json --test lib/dashboard/widgets/*.test.ts"
+    "test:widgets": "npx tsx --tsconfig scripts/tsconfig.json --test lib/dashboard/widgets/*.test.ts",
+    "test:plans": "npx tsx --tsconfig scripts/tsconfig.json --test lib/plans/*.test.ts",
+    "plans:grandfather": "npx tsx --env-file=.env --tsconfig scripts/tsconfig.json scripts/grandfatherPlans.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",

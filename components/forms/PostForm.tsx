@@ -26,6 +26,8 @@ import PostTypeSelector from "./PostTypeSelector";
 import ImageStrip from "./ImageStrip";
 import { BiSolidMagicWand } from "react-icons/bi";
 import { getMyPostingPages } from "@/app/actions/pages";
+import { isQuotaError, quotaMessage } from "@/lib/plans/quotaMessage";
+import Link from "next/link";
 
 interface Props {
     savePost: Function,
@@ -155,6 +157,8 @@ const PostForm = ({ user, edited, savePost, post, onAudioFileSelected, addToRadi
         defaultValues,
     });
 
+    // The last save was refused by the member's plan, so the error gets a link to /pricing.
+    const [quotaBlocked, setQuotaBlocked] = useState(false);
     const { tempFile, images, addImages, removeImage, moveImage, clearFiles, uploadError, setUploadError, setupTempFile, handleUpload } = useFileUpload(post, user, internalAddToRadio);
 
     const { setVenueQuery, venueSuggestions, isVenueSearchOpen, setIsVenueSearchOpen, isVenueSearching, selectVenue, resetVenueSearch } =
@@ -194,6 +198,7 @@ const PostForm = ({ user, edited, savePost, post, onAudioFileSelected, addToRadi
 
     const onSubmit = async (values: z.infer<typeof PostValidation>) => {
         setUploadError(null);
+        setQuotaBlocked(false);
         setIsSaving(true);
 
         if (post?.id) values.id = post.id;
@@ -257,7 +262,13 @@ const PostForm = ({ user, edited, savePost, post, onAudioFileSelected, addToRadi
         const lineup = SHOW_LINEUP && values.posttype === 'event'
             ? (values.lineup ?? []).map((act) => act.pageId ? { pageId: act.pageId } : { name: act.name })
             : undefined;
-        await savePost({ ...values, lineup });
+        const result = await savePost({ ...values, lineup });
+        if (isQuotaError(result)) {
+            setUploadError(quotaMessage(result));
+            setQuotaBlocked(true);
+            setIsSaving(false);
+            return;
+        }
 
         if (post?.id) {
             dispatchEvent(new CustomEvent("postsUpdated", { detail: { action: 'edit', postid: post.id } }));
@@ -404,6 +415,7 @@ const PostForm = ({ user, edited, savePost, post, onAudioFileSelected, addToRadi
                 {uploadError && (
                     <div className="mx-4 mb-2 rounded bg-red-100 border border-red-400 px-3 py-2 text-sm text-red-700">
                         {uploadError}
+                        {quotaBlocked && <> <Link href="/pricing" className="underline">See plans</Link></>}
                     </div>
                 )}
 

@@ -13,15 +13,20 @@ import { deleteUserFile, isSafeFilename } from '@/lib/bunny';
 import { deletePageAndFolder } from '@/lib/pages/deletePage';
 import { normalizeHandle } from '@/lib/handles';
 import { parsePageFields } from '@/lib/pages/pageFields';
-import { MAX_PAGE_MANAGERS } from '@/lib/pages/pageRoles';
 import { isPageType } from '@/lib/pages/pageTypes';
 import { pageFolder } from '@/lib/userdir';
 import { sendAdminAlert } from '@/lib/mail';
+import { checkQuota } from '@/lib/plans/quota';
+import { quotaMessage } from '@/lib/plans/quotaMessage';
+import type { QuotaCheck } from '@/lib/models/plans';
 
 // Every export here is a public endpoint: the acting member comes from the session, and
 // each action checks their role on the page itself (canManagePage).
 
-type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+// upgrade marks a refusal by the member's plan, so the form can link to /pricing.
+type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string; upgrade?: true };
+
+const quotaRefusal = (check: QuotaCheck) => ({ ok: false, error: quotaMessage({ ...check, limit: check.limit ?? check.used }), upgrade: true } as const);
 
 const PAGE_CREATE_LIMITS: UsageRules = { perUserLimit: 3, siteLimit: 200, windowHours: 24 };
 
@@ -53,6 +58,9 @@ export const createPage = async (input: unknown): Promise<Result<{ handle: strin
 	// Images are added after creation, once the page has its own folder.
 	const parsed = parsePageFields({ ...raw, avatar: undefined, banner: undefined }, raw.type);
 	if (!parsed.ok) return parsed;
+
+	const quota = await checkQuota(userdetailsid, 'page');
+	if (!quota.allowed) return quotaRefusal(quota);
 
 	const claim = await claimAiUse('page-create', userdetailsid, PAGE_CREATE_LIMITS);
 	if (!claim.ok) return { ok: false, error: 'You have created the most pages allowed for today. Please try again tomorrow.' };
@@ -137,9 +145,8 @@ export const addPageManager = async (pageId: unknown, handle: unknown): Promise<
 	if (!member || member.suspended) return { ok: false, error: 'No member has that handle.' };
 	if (await hasBlockBetween(userdetailsid, member.id)) return { ok: false, error: 'You can’t add that member.' };
 
-	if ((await prisma.pagemanagers.count({ where: { pageid: pageId } })) >= MAX_PAGE_MANAGERS) {
-		return { ok: false, error: `A page can have at most ${MAX_PAGE_MANAGERS} managers.` };
-	}
+	const quota = await checkQuota(userdetailsid, 'manager', { pageId });
+	if (!quota.allowed) return quotaRefusal(quota);
 
 	try {
 		await prisma.pagemanagers.create({ data: { pageid: pageId, userdetailsid: member.id, role: 'manager' } });
@@ -151,7 +158,7 @@ export const addPageManager = async (pageId: unknown, handle: unknown): Promise<
 };
 
 // The owner can remove any manager, and a manager can remove themselves. The owner can't be
-// removed: they transfer ownership or delete the page instead.
+// removed: a page keeps the owner who created or claimed it until it is deleted.
 export const removePageManager = async (pageId: unknown, managerId: unknown): Promise<Result> => {
 	const userdetailsid = await sessionUserdetailsId();
 	if (!userdetailsid || !isId(pageId) || !isId(managerId)) return { ok: false, error: 'You can’t do that.' };
@@ -194,6 +201,10 @@ export const requestPageClaim = async (pageId: unknown, message: unknown): Promi
 	if (!page) return { ok: false, error: 'That page was not found.' };
 	if (page.claimed) return { ok: false, error: 'This page already has an owner.' };
 
+	// Approval checks again, since the member may have made pages in between.
+	const quota = await checkQuota(userdetailsid, 'page');
+	if (!quota.allowed) return quotaRefusal(quota);
+
 	const claim = await claimAiUse('page-claim', userdetailsid, PAGE_CLAIM_LIMITS);
 	if (!claim.ok) return { ok: false, error: 'You have sent the most claims allowed for today. Please try again tomorrow.' };
 
@@ -222,20 +233,4 @@ export const getMyPostingPages = async (): Promise<{ id: number; name: string }[
 	if (!userdetailsid) return [];
 	const pages = await getPagesManagedBy(userdetailsid);
 	return pages.map((page) => ({ id: page.id, name: page.name }));
-};
-
-// The new owner must already be a manager; the old owner stays on as a manager.
-export const transferPageOwnership = async (pageId: unknown, managerId: unknown): Promise<Result> => {
-	const userdetailsid = await sessionUserdetailsId();
-	if (!userdetailsid || !isId(pageId) || !isId(managerId) || !(await canManagePage(userdetailsid, pageId, true))) {
-		return { ok: false, error: 'Only the page owner can transfer it.' };
-	}
-
-	const moved = await prisma.$transaction(async (tx) => {
-		const promoted = await tx.pagemanagers.updateMany({ where: { pageid: pageId, userdetailsid: managerId, role: 'manager' }, data: { role: 'owner' } });
-		if (!promoted.count) return false;
-		await tx.pagemanagers.update({ where: { pageid_userdetailsid: { pageid: pageId, userdetailsid } }, data: { role: 'manager' } });
-		return true;
-	});
-	return moved ? { ok: true } : { ok: false, error: 'Ownership can only go to a current manager.' };
 };

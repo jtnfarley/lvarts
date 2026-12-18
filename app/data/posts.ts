@@ -21,6 +21,7 @@ import { canManagePage } from '@/lib/auth/canManagePage';
 import { allowedPostPageId } from '@/lib/pages/postAsPage';
 import { parseLineup } from '@/lib/pages/lineup';
 import { resolveLineup } from '@/lib/pages/placeholders';
+import { checkQuota, newPostQuotaKind, toQuotaError } from '@/lib/plans/quota';
 
 const parentPostJoin = Prisma.sql`
     LEFT JOIN LATERAL (
@@ -614,6 +615,15 @@ export const savePost = async (postData:any) => {
     // Left out, the lineup is not touched. Checked before the post counts against the daily cap.
     const parsedLineup = isEvent && postData.lineup !== undefined ? parseLineup(postData.lineup) : undefined
     if (parsedLineup && !parsedLineup.ok) throw new Error(parsedLineup.error)
+
+    // New audio, art and zine posts count against a plan, the page owner's when posted as a page.
+    // Returned rather than thrown: a thrown message does not reach the browser in production.
+    if (!admin) {
+        const quotaPageType = pageid ? (await prisma.pages.findUnique({ where: { id: pageid }, select: { type: true } }))?.type ?? null : null
+        const quotaKind = newPostQuotaKind(postData ?? {}, quotaPageType)
+        const quota = quotaKind ? await checkQuota(sessionUserdetailsId, quotaKind, { pageId: pageid }) : undefined
+        if (quota && !quota.allowed) return toQuotaError(quota)
+    }
 
     if (postData?.id === undefined && !admin) {
         const claim = await claimAiUse('new-post', sessionUserdetailsId, NEW_POST_LIMITS)

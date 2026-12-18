@@ -23,7 +23,7 @@ export const buildAccountExport = async (userdetailsid: number) => {
 
     const handleSelect = { select: { handle: true } } as const;
 
-    const [posts, likes, following, followers, blocks, notifications, boosts, reports, deviceCount, settings, aiRequests, rsvps, pagesManaged, pagesFollowed, pageClaims, dashboardWidgets, calendarFeed] =
+    const [posts, likes, following, followers, blocks, notifications, boosts, reports, deviceCount, settings, aiRequests, rsvps, pagesManaged, pagesFollowed, pageClaims, dashboardWidgets, calendarFeed, subscription, planOverrides] =
         await Promise.all([
             prisma.posts.findMany({
                 where: { id: { in: authored.map((row) => row.postid) } },
@@ -98,6 +98,11 @@ export const buildAccountExport = async (userdetailsid: number) => {
                 orderBy: [{ area: 'asc' }, { position: 'asc' }],
             }),
             prisma.calendarfeeds.findUnique({ where: { userdetailsid }, select: { createdat: true } }),
+            prisma.subscriptions.findUnique({
+                where: { userdetailsid },
+                select: { plan: true, status: true, interval: true, currentperiodend: true, graceuntil: true, compuntil: true },
+            }),
+            prisma.planlimitoverrides.findUnique({ where: { userdetailsid }, select: { grandfatheredat: true, audiotracks: true, artposts: true } }),
         ]);
 
     return {
@@ -211,5 +216,20 @@ export const buildAccountExport = async (userdetailsid: number) => {
         homePageWidgets: dashboardWidgets.map((widget) => ({ widget: widget.widgetkey, column: widget.area, position: widget.position, settings: widget.config })),
         // Whether you have a private calendar link; the link itself works like a password, so it isn't included.
         calendarSyncLink: calendarFeed ? { exists: true, createdAt: calendarFeed.createdat } : { exists: false },
+        // Your membership plan; null means Free. Payment ids are not included.
+        membership: subscription && {
+            plan: subscription.plan,
+            status: subscription.status,
+            interval: subscription.interval,
+            currentPeriodEnd: subscription.currentperiodend,
+            graceUntil: subscription.graceuntil,
+            freeUntil: subscription.compuntil,
+        },
+        // Counts you had above the Free limits when plans started, which you may keep.
+        grandfatheredLimits: planOverrides && {
+            since: planOverrides.grandfatheredat,
+            audioTracks: planOverrides.audiotracks,
+            artPosts: planOverrides.artposts,
+        },
     };
 };
