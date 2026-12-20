@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { SHOW_MEMBERSHIPS } from '@/constants/features';
 import { currentUser } from '@/app/data/currentUser';
 import { getEffectivePlan, getUsage, hasOpenHardshipRequest } from '@/app/data/plans';
 import HardshipRequestForm from '@/components/Plans/HardshipRequestForm';
@@ -24,6 +26,7 @@ const LABELS: Record<QuotaKind, string> = {
 const formatDay = (date: Date) => date.toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric', year: 'numeric' });
 
 export default async function PlanSettings({ searchParams }: { searchParams: Promise<{ checkout?: string }> }) {
+	if (!SHOW_MEMBERSHIPS) notFound();
 	const user = await currentUser();
 	if (!user.userdetails) return null;
 	const { checkout } = await searchParams;

@@ -4,6 +4,7 @@ import { after } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/prisma';
 import { isLoggedIn } from '@/app/data/currentUser';
+import { SHOW_MEMBERSHIPS } from '@/constants/features';
 import { claimAiUse, releaseAiUse, type UsageRules } from '@/lib/aiUsage';
 import { sendAdminAlert } from '@/lib/mail';
 import { isPaidPlanKey } from '@/lib/plans/stripePrices';
@@ -16,6 +17,7 @@ type Result = { ok: true } | { ok: false; error: string };
 const HARDSHIP_LIMITS: UsageRules = { perUserLimit: 3, siteLimit: 100, windowHours: 24 };
 
 export const requestHardshipPlan = async (plan: unknown, message: unknown): Promise<Result> => {
+	if (!SHOW_MEMBERSHIPS) return { ok: false, error: 'Membership plans are not available yet.' };
 	const userdetailsid = (await isLoggedIn())?.userdetails?.id;
 	if (!userdetailsid) return { ok: false, error: 'Please sign in first.' };
 	if (!isPaidPlanKey(plan)) return { ok: false, error: 'Choose the plan you need.' };

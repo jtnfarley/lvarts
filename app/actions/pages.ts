@@ -17,6 +17,7 @@ import { isPageType } from '@/lib/pages/pageTypes';
 import { pageFolder } from '@/lib/userdir';
 import { sendAdminAlert } from '@/lib/mail';
 import { checkQuota } from '@/lib/plans/quota';
+import { MAX_PAGE_PEOPLE, SHOW_MEMBERSHIPS } from '@/constants/features';
 import { quotaMessage } from '@/lib/plans/quotaMessage';
 import type { QuotaCheck } from '@/lib/models/plans';
 
@@ -147,6 +148,9 @@ export const addPageManager = async (pageId: unknown, handle: unknown): Promise<
 
 	const quota = await checkQuota(userdetailsid, 'manager', { pageId });
 	if (!quota.allowed) return quotaRefusal(quota);
+	if (!SHOW_MEMBERSHIPS && (await prisma.pagemanagers.count({ where: { pageid: pageId } })) >= MAX_PAGE_PEOPLE) {
+		return { ok: false, error: `A page can have at most ${MAX_PAGE_PEOPLE} people managing it.` };
+	}
 
 	try {
 		await prisma.pagemanagers.create({ data: { pageid: pageId, userdetailsid: member.id, role: 'manager' } });

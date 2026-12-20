@@ -6,6 +6,7 @@ import PageManagersPanel from '@/components/Pages/PageManagersPanel';
 import { canManagePage } from '@/lib/auth/canManagePage';
 import { peekQuota } from '@/lib/plans/quota';
 import { remainingMessage } from '@/lib/plans/quotaMessage';
+import { MAX_PAGE_PEOPLE, SHOW_MEMBERSHIPS } from '@/constants/features';
 
 export default async function PageManagers({ params }: { params: Promise<{ handle: string }> }) {
 	const user = await currentUser();
@@ -22,7 +23,9 @@ export default async function PageManagers({ params }: { params: Promise<{ handl
 			<h1 className='text-2xl font-bold'>Who manages <Link href={`/p/${page.handle}`}>{page.name}</Link></h1>
 			<p className='text-sm text-lvartsmusic-muted'>
 				Managers can edit the page. Only the owner can add or remove managers, or delete it.
-				How many managers a page can have besides the owner depends on the owner’s plan. {managerHint}{isOwner && <> <Link href='/pricing' className='underline'>See plans</Link></>}
+				{SHOW_MEMBERSHIPS
+					? <>How many managers a page can have besides the owner depends on the owner’s plan. {managerHint}{isOwner && <> <Link href='/pricing' className='underline'>See plans</Link></>}</>
+					: `A page can have up to ${MAX_PAGE_PEOPLE} people managing it, the owner included.`}
 			</p>
 			<section className='lvartsmusic-card p-5'>
 				<PageManagersPanel pageId={page.id} pageName={page.name} managers={managers} viewerId={viewerId} isOwner={isOwner}/>

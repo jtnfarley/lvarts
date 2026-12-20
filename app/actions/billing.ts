@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import { prisma } from '@/prisma';
 import { isLoggedIn } from '@/app/data/currentUser';
+import { SHOW_MEMBERSHIPS } from '@/constants/features';
 import { stripe } from '@/lib/stripe';
 import { checkoutSessionUrl, creditTopupSessionUrl, hasLiveStripeSubscription, parseCheckoutChoice } from '@/lib/plans/checkout';
 import { creditTopupPriceId, priceIdFor } from '@/lib/plans/stripePrices';
@@ -18,6 +19,7 @@ const portalUrl = async (customerId: string): Promise<string> =>
 // Sends the member to Stripe Checkout for a paid plan, or to the Customer Portal when they
 // already pay through Stripe (plan and interval changes happen there).
 export const startCheckout = async (plan: unknown, interval: unknown): Promise<void> => {
+	if (!SHOW_MEMBERSHIPS) throw new Error('Membership plans are not available yet');
 	const user = await isLoggedIn();
 	const userdetailsid = user?.userdetails?.id;
 	if (!userdetailsid) throw new Error('Please sign in first');
@@ -61,6 +63,7 @@ export const openBillingPortal = async (): Promise<void> => {
 // Buys a pack of agent credits (lib/credits/topup.ts); the webhook adds them once Stripe says it's paid.
 // Not offered in the UI until the first agent ships.
 export const startCreditTopup = async (): Promise<void> => {
+	if (!SHOW_MEMBERSHIPS) throw new Error('Agent credits are not available yet');
 	const user = await isLoggedIn();
 	const userdetailsid = user?.userdetails?.id;
 	if (!userdetailsid) throw new Error('Please sign in first');

@@ -1,6 +1,6 @@
 import { isGenre, type Genre } from '@/constants/genres';
 import { isMedium } from '@/constants/mediums';
-import { SHOW_LINEUP } from '@/constants/features';
+import { SHOW_LINEUP, SHOW_MEMBERSHIPS } from '@/constants/features';
 import type { WidgetConfigs, WidgetKey } from '@/lib/models/dashboard';
 
 // What the editor and the save check need to know about each widget. Plain data and pure
@@ -180,7 +180,7 @@ export const WIDGETS: { [K in WidgetKey]: WidgetDef<K> } = {
 		title: 'Your plan',
 		description: 'How many tracks, art posts, zine posts and pages your plan has left.',
 		sourceLabel: 'Your plan',
-		available: always,
+		available: () => SHOW_MEMBERSHIPS,
 		defaultConfig: {},
 		parseConfig: noSettings,
 	},

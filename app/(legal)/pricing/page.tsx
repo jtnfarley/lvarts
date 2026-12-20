@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { SHOW_MEMBERSHIPS } from '@/constants/features';
 import { isLoggedIn } from '@/app/data/currentUser';
 import { getEffectivePlan } from '@/app/data/plans';
 import PricingTable from '@/components/Plans/PricingTable';
@@ -9,6 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default async function Pricing() {
+	if (!SHOW_MEMBERSHIPS) notFound();
 	const userdetailsid = (await isLoggedIn())?.userdetails?.id;
 	const currentPlan = userdetailsid ? (await getEffectivePlan(userdetailsid)).planKey : null;
 

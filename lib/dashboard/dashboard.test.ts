@@ -5,6 +5,7 @@ import { addWidget, moveToOtherColumn, moveWidgetBy, moveWidgetTo, removeWidget,
 import { DEFAULT_LAYOUT } from './defaultLayout';
 import { loadSafely } from './loadSafely';
 import { WIDGETS } from './widgets';
+import { SHOW_MEMBERSHIPS } from '@/constants/features';
 
 const row = (widgetkey: string, area: string, position: number, config: unknown = {}): StoredWidgetRow =>
 	({ widgetkey, area, position, config });
@@ -132,8 +133,10 @@ test('editor moves: up, down, across, remove and add', () => {
 	assert.deepEqual(keys(layout.right), ['upcomingEvents', 'whoToFollow']);
 
 	layout = removeWidget(layout, 'profile');
-	// radioToLive is unavailable until lineups are switched on, so the library leaves it out.
-	assert.deepEqual(unplacedWidgets(layout), ['profile', 'yourPages', 'myCalendar', 'likedArt', 'headsUp', 'nextUp', 'planUsage']);
+	// radioToLive is unavailable until lineups are switched on, and planUsage until memberships
+	// are, so the library leaves them out.
+	const library = ['profile', 'yourPages', 'myCalendar', 'likedArt', 'headsUp', 'nextUp'];
+	assert.deepEqual(unplacedWidgets(layout), SHOW_MEMBERSHIPS ? [...library, 'planUsage'] : library);
 
 	layout = addWidget(layout, 'profile', 'right');
 	assert.deepEqual(keys(layout.right), ['upcomingEvents', 'whoToFollow', 'profile']);

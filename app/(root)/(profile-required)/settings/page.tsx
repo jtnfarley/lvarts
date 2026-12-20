@@ -11,6 +11,7 @@ import { getMyUpcomingRsvps } from '@/app/data/rsvps';
 import { isRsvpVisibility } from '@/lib/events/rsvp';
 import { loadRsvpVisibility } from '@/lib/events/rsvpStore';
 import { formatDate } from '@/lib/utils';
+import { SHOW_MEMBERSHIPS } from '@/constants/features';
 import { getBlockedUsers } from '@/lib/blocks';
 import { getNotificationSettings } from '@/lib/notificationSettings';
 
@@ -35,12 +36,14 @@ export default async function Settings() {
 	return (
 		<div className="rounded-box lvartsmusic-card p-3 md:p-5">
 			<h1 className="text-2xl font-bold">Settings</h1>
-			<section className="mt-6">
-				<h2 className="text-lg font-semibold">Membership</h2>
-				<p className="mt-1 text-sm">
-					<Link href="/settings/plan" className="text-lvartsmusic-accent underline">Your plan, usage and billing</Link>
-				</p>
-			</section>
+			{SHOW_MEMBERSHIPS && (
+				<section className="mt-6">
+					<h2 className="text-lg font-semibold">Membership</h2>
+					<p className="mt-1 text-sm">
+						<Link href="/settings/plan" className="text-lvartsmusic-accent underline">Your plan, usage and billing</Link>
+					</p>
+				</section>
+			)}
 			<section className="mt-8">
 				<h2 className="text-lg font-semibold">Push notifications</h2>
 				<p className="mt-1 text-sm text-lvartsmusic-muted">

@@ -4,6 +4,7 @@ import { easternParts, easternWallTimeToDate } from '@/lib/cards/text';
 import type { PlanKey, PlanLimits, QuotaCheck, QuotaError, QuotaKind } from '@/lib/models/plans';
 import { PLANS } from '@/lib/plans/plans';
 import { resolvePlan } from '@/lib/plans/resolve';
+import { SHOW_MEMBERSHIPS } from '@/constants/features';
 
 // Plan quotas. A plain module, not 'use server': callers pass the acting member from the
 // session, after their own auth and ownership checks. The daily anti-spam caps in
@@ -144,8 +145,12 @@ const readQuota = async (actorId: number, kind: QuotaKind, options: { pageId?: n
 	return { check, holderId, overrideColumn: clearOverride ? overrideColumn : undefined };
 };
 
+// While memberships are hidden no plan limits apply, so the forms show no "left" hints either.
+const unlimitedQuota = (kind: QuotaKind): QuotaCheck => ({ allowed: true, kind, used: 0, limit: null, planKey: 'free', planName: PLANS.free.name });
+
 // The gate inside a mutation. A grandfathered count the member no longer needs is cleared here.
 export const checkQuota = async (actorId: number, kind: QuotaKind, options: { pageId?: number | null } = {}): Promise<QuotaCheck> => {
+	if (!SHOW_MEMBERSHIPS) return unlimitedQuota(kind);
 	const { check, holderId, overrideColumn } = await readQuota(actorId, kind, options);
 	if (overrideColumn) {
 		await prisma.planlimitoverrides.update({ where: { userdetailsid: holderId }, data: overrideColumn === 'audiotracks' ? { audiotracks: null } : { artposts: null } });
@@ -155,7 +160,7 @@ export const checkQuota = async (actorId: number, kind: QuotaKind, options: { pa
 
 // The same answer without writing anything, for "3 of 5 tracks left" before a form is filled in.
 export const peekQuota = async (actorId: number, kind: QuotaKind, options: { pageId?: number | null } = {}): Promise<QuotaCheck> =>
-	(await readQuota(actorId, kind, options)).check;
+	SHOW_MEMBERSHIPS ? (await readQuota(actorId, kind, options)).check : unlimitedQuota(kind);
 
 // The typed error a blocked action returns; only called when check.allowed is false, so limit is set.
 export const toQuotaError = (check: QuotaCheck): QuotaError => ({

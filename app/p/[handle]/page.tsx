@@ -9,6 +9,7 @@ import PageProfile from '@/components/Pages/PageProfile';
 import { canManagePage } from '@/lib/auth/canManagePage';
 import { pageBadge } from '@/lib/plans/plans';
 import { getPageOwnerPlan } from '@/app/data/plans';
+import { SHOW_MEMBERSHIPS } from '@/constants/features';
 import type User from '@/lib/models/user';
 import type UserDetails from '@/lib/models/userDetails';
 
@@ -40,7 +41,7 @@ export default async function PublicPage({ params }: Params) {
 
 	return (
 		<div className='flex flex-col gap-5'>
-			<PageProfile page={page} canManage={Boolean(canManage)} signedIn={viewerId !== undefined} follow={follow} badge={pageBadge(ownerPlan, page.verified)}/>
+			<PageProfile page={page} canManage={Boolean(canManage)} signedIn={viewerId !== undefined} follow={follow} badge={SHOW_MEMBERSHIPS ? pageBadge(ownerPlan, page.verified) : null}/>
 			{events.length > 0 &&
 				<section className='flex flex-col gap-3'>
 					<h2 className='text-xl font-bold'>Upcoming events</h2>

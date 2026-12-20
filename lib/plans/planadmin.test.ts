@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { WIDGETS } from '@/lib/dashboard/widgets';
+import { SHOW_MEMBERSHIPS } from '@/constants/features';
 import { DEFAULT_LAYOUT } from '@/lib/dashboard/defaultLayout';
 import { planStats } from './adminStats';
 import { addMonths, compRowData, decideCompReminder, foundingGrant, parseCompGrant } from './comp';
@@ -96,9 +97,9 @@ test('forms say how many are left before the member starts', () => {
 	assert.equal(remainingMessage({ kind: 'zine', used: 40, limit: null, planName: 'Artist' }), null);
 });
 
-test('the plan usage widget is in the library, not the default layout', () => {
+test('the plan usage widget is in the library only while memberships show, never in the default layout', () => {
 	assert.equal(WIDGETS.planUsage.title, 'Your plan');
-	assert.ok(WIDGETS.planUsage.available());
+	assert.equal(WIDGETS.planUsage.available(), SHOW_MEMBERSHIPS);
 	assert.deepEqual(WIDGETS.planUsage.parseConfig({ anything: 1 }), {});
 	const placed = [...DEFAULT_LAYOUT.left, ...DEFAULT_LAYOUT.right].map((widget) => widget.key);
 	assert.ok(!placed.includes('planUsage'));
