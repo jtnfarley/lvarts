@@ -129,7 +129,7 @@ export const loadPlanKey = async (userdetailsid: number, now: Date = new Date())
 
 // Whether the plan holder can add one more item of this kind. pageId is the page a post is
 // made as (already checked by the caller), or the page a manager is added to.
-export const checkQuota = async (actorId: number, kind: QuotaKind, options: { pageId?: number | null } = {}): Promise<QuotaCheck> => {
+const readQuota = async (actorId: number, kind: QuotaKind, options: { pageId?: number | null }) => {
 	const now = new Date();
 	const holderId = kind === 'page' ? actorId : await planHolderFor(actorId, options.pageId);
 	const planKey = await loadPlanKey(holderId, now);
@@ -141,12 +141,21 @@ export const checkQuota = async (actorId: number, kind: QuotaKind, options: { pa
 		? await prisma.planlimitoverrides.findUnique({ where: { userdetailsid: holderId }, select: { audiotracks: true, artposts: true } })
 		: null;
 	const { check, clearOverride } = decideQuota(kind, planKey, used, overrideColumn ? overrides?.[overrideColumn] ?? null : null);
-	if (clearOverride && overrideColumn) {
+	return { check, holderId, overrideColumn: clearOverride ? overrideColumn : undefined };
+};
+
+// The gate inside a mutation. A grandfathered count the member no longer needs is cleared here.
+export const checkQuota = async (actorId: number, kind: QuotaKind, options: { pageId?: number | null } = {}): Promise<QuotaCheck> => {
+	const { check, holderId, overrideColumn } = await readQuota(actorId, kind, options);
+	if (overrideColumn) {
 		await prisma.planlimitoverrides.update({ where: { userdetailsid: holderId }, data: overrideColumn === 'audiotracks' ? { audiotracks: null } : { artposts: null } });
 	}
-
 	return check;
 };
+
+// The same answer without writing anything, for "3 of 5 tracks left" before a form is filled in.
+export const peekQuota = async (actorId: number, kind: QuotaKind, options: { pageId?: number | null } = {}): Promise<QuotaCheck> =>
+	(await readQuota(actorId, kind, options)).check;
 
 // The typed error a blocked action returns; only called when check.allowed is false, so limit is set.
 export const toQuotaError = (check: QuotaCheck): QuotaError => ({

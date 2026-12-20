@@ -18,7 +18,8 @@ export const getSidebarProfile = async (handle:string): Promise<SidebarProfile |
             avatar: true,
             userdir: true,
             biohtml: true,
-            biolexical: true
+            biolexical: true,
+            foundingmember: true
         }
     })
 
@@ -52,8 +53,11 @@ export const getSidebarProfile = async (handle:string): Promise<SidebarProfile |
     const isBlocked = viewerId ? await hasBlocked(viewerId, profile.id) : false
     const planBadge = PLANS[await loadPlanKey(profile.id)].badge
 
+    const { foundingmember, ...details } = profile
+
     return {
-        ...profile,
+        ...details,
+        foundingMember: foundingmember,
         isBlocked,
         planBadge,
         followers: [],

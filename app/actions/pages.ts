@@ -228,9 +228,9 @@ export const requestPageClaim = async (pageId: unknown, message: unknown): Promi
 };
 
 // The pages the signed-in member can post as, for the post form's "Post as" picker.
-export const getMyPostingPages = async (): Promise<{ id: number; name: string }[]> => {
+export const getMyPostingPages = async (): Promise<{ id: number; name: string; type: string }[]> => {
 	const userdetailsid = await sessionUserdetailsId();
 	if (!userdetailsid) return [];
 	const pages = await getPagesManagedBy(userdetailsid);
-	return pages.map((page) => ({ id: page.id, name: page.name }));
+	return pages.map((page) => ({ id: page.id, name: page.name, type: page.type }));
 };

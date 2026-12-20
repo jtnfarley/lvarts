@@ -176,6 +176,14 @@ export const WIDGETS: { [K in WidgetKey]: WidgetDef<K> } = {
 		defaultConfig: {},
 		parseConfig: noSettings,
 	},
+	planUsage: {
+		title: 'Your plan',
+		description: 'How many tracks, art posts, zine posts and pages your plan has left.',
+		sourceLabel: 'Your plan',
+		available: always,
+		defaultConfig: {},
+		parseConfig: noSettings,
+	},
 };
 
 export const isWidgetKey = (value: unknown): value is WidgetKey =>

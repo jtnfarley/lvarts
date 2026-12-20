@@ -13,5 +13,14 @@ const NOUNS: Record<QuotaKind, string> = {
 export const quotaMessage = ({ kind, used, limit, planName }: Omit<QuotaError, 'error'>): string =>
 	`You've used ${used} of ${limit} ${NOUNS[kind]} on ${planName}. Upgrade for more.`;
 
+// Shown before the member starts, e.g. "3 of 5 tracks left on Free". Nothing for unlimited kinds.
+export const remainingMessage = ({ kind, used, limit, planName }: { kind: QuotaKind; used: number; limit: number | null; planName: string }): string | null => {
+	if (limit === null) return null;
+	const left = Math.max(0, limit - used);
+	return left === 0
+		? `You've used ${used} of ${limit} ${NOUNS[kind]} on ${planName}.`
+		: `${left} of ${limit} ${NOUNS[kind]} left on ${planName}.`;
+};
+
 export const isQuotaError = (value: unknown): value is QuotaError =>
 	typeof value === 'object' && value !== null && 'error' in value && value.error === 'quota';

@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { currentUser } from '@/app/data/currentUser';
-import { getEffectivePlan, getUsage } from '@/app/data/plans';
+import { getEffectivePlan, getUsage, hasOpenHardshipRequest } from '@/app/data/plans';
+import HardshipRequestForm from '@/components/Plans/HardshipRequestForm';
 import { openBillingPortal } from '@/app/actions/billing';
 import { PLANS } from '@/lib/plans/plans';
 import type { QuotaKind } from '@/lib/models/plans';
@@ -26,7 +27,7 @@ export default async function PlanSettings({ searchParams }: { searchParams: Pro
 	if (!user.userdetails) return null;
 	const { checkout } = await searchParams;
 
-	const [membership, usage] = await Promise.all([getEffectivePlan(user.userdetails.id), getUsage(user.userdetails.id)]);
+	const [membership, usage, hardshipOpen] = await Promise.all([getEffectivePlan(user.userdetails.id), getUsage(user.userdetails.id), hasOpenHardshipRequest(user.userdetails.id)]);
 	const plan = PLANS[membership.planKey];
 	const now = new Date();
 	const inGrace = membership.status === 'past_due' && membership.graceUntil !== null && membership.graceUntil > now;
@@ -91,6 +92,16 @@ export default async function PlanSettings({ searchParams }: { searchParams: Pro
 					Posts made as a page count against the page owner&apos;s plan. Events are never limited. Changing plans never hides or deletes anything you&apos;ve posted.
 				</p>
 			</section>
+
+			{!membership.paysThroughStripe && (
+				<section className="mt-8">
+					<h2 className="text-lg font-semibold">Can&apos;t afford a plan? Ask us.</h2>
+					<p className="mt-1 mb-3 text-sm text-lvartsmusic-muted">
+						If the price keeps you from sharing your work, tell us which plan you need. We review every request.
+					</p>
+					{hardshipOpen ? <p className="text-sm">Your request is waiting for review. We&apos;ll email you.</p> : <HardshipRequestForm />}
+				</section>
+			)}
 		</div>
 	);
 }

@@ -16,6 +16,8 @@ export default interface SidebarProfile {
     followingcount: number
     // The member's paid plan badge, when they have one.
     planBadge?: PlanBadge | null
+    // Owned a page when paid plans launched.
+    foundingMember?: boolean
     // Whether the logged-in viewer has blocked this user.
     isBlocked?: boolean
     urls: {

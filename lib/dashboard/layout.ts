@@ -84,6 +84,7 @@ export const parsePlacedWidget = (key: unknown, config: unknown): PlacedWidget |
 		case 'headsUp': return { key, config: WIDGETS.headsUp.parseConfig(config) };
 		case 'radioToLive': return { key, config: WIDGETS.radioToLive.parseConfig(config) };
 		case 'nextUp': return { key, config: WIDGETS.nextUp.parseConfig(config) };
+		case 'planUsage': return { key, config: WIDGETS.planUsage.parseConfig(config) };
 	}
 };
 

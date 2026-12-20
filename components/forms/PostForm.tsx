@@ -1,7 +1,7 @@
 'use client'
 
 import { SHOW_LINEUP } from '@/constants/features';
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import * as z from 'zod'
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useRef, useState } from "react";
@@ -26,7 +26,8 @@ import PostTypeSelector from "./PostTypeSelector";
 import ImageStrip from "./ImageStrip";
 import { BiSolidMagicWand } from "react-icons/bi";
 import { getMyPostingPages } from "@/app/actions/pages";
-import { isQuotaError, quotaMessage } from "@/lib/plans/quotaMessage";
+import { isQuotaError, quotaMessage, remainingMessage } from "@/lib/plans/quotaMessage";
+import { getMyPostQuotas, type PostQuotas } from "@/app/actions/plans";
 import Link from "next/link";
 
 interface Props {
@@ -167,7 +168,7 @@ const PostForm = ({ user, edited, savePost, post, onAudioFileSelected, addToRadi
     const { isAIIfied, showTones, setShowTones, boringAdjectives, aiIfy, resetPost } = useAIIfy(setIsSaving);
 
     // Pages the member can post as; comments are always posted as the member.
-    const [postingPages, setPostingPages] = useState<{ id: number, name: string }[]>([]);
+    const [postingPages, setPostingPages] = useState<{ id: number, name: string, type: string }[]>([]);
     useEffect(() => {
         if (parentPostId) return;
         let cancelled = false;
@@ -176,6 +177,29 @@ const PostForm = ({ user, edited, savePost, post, onAudioFileSelected, addToRadi
             .catch((error) => console.error('Could not load your pages', error));
         return () => { cancelled = true; };
     }, [parentPostId]);
+
+    // How many audio, art and zine posts the plan has left, shown before the member starts.
+    // Reloaded when they pick another page to post as, and after each save.
+    const selectedPageId = useWatch({ control, name: 'pageid' });
+    const isGallery = useWatch({ control, name: 'isgalleryfile' });
+    const [quotas, setQuotas] = useState<PostQuotas | null>(null);
+    useEffect(() => {
+        if (post?.id || parentPostId) return;
+        let cancelled = false;
+        getMyPostQuotas(selectedPageId ?? null)
+            .then((result) => { if (!cancelled) setQuotas(result); })
+            .catch((error) => console.error('Could not load your plan limits', error));
+        return () => { cancelled = true; };
+    }, [post?.id, parentPostId, selectedPageId, saved]);
+
+    const postsAsVisualArtist = postingPages.find((page) => page.id === selectedPageId)?.type === 'visual_artist';
+    const quotaKind = ((): keyof PostQuotas | undefined => {
+        if (activeType === 'audio') return 'audio';
+        if (activeType === 'zine') return 'zine';
+        if (activeType === 'post' && (isGallery || postsAsVisualArtist)) return 'art';
+        return undefined;
+    })();
+    const quotaHint = quotas && quotaKind ? remainingMessage(quotas[quotaKind]) : null;
 
     const handleTypeChange = (type: string) => {
         setActiveType(type);
@@ -446,6 +470,12 @@ const PostForm = ({ user, edited, savePost, post, onAudioFileSelected, addToRadi
                         <span className="text-xs font-medium text-gray-500 whitespace-nowrap">Post Type:</span>
                         <PostTypeSelector activeType={activeType} onChange={handleTypeChange} />
                     </div>
+                )}
+
+                {quotaHint && (
+                    <p className="px-4 pt-2 text-xs text-gray-500">
+                        {quotaHint} <Link href="/pricing" className="underline">See plans</Link>
+                    </p>
                 )}
 
                 <div className={`${allowTypeSwitch ? '' : 'mt-2 '}flex items-center p-4 gap-2`}>

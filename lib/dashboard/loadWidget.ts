@@ -11,6 +11,7 @@ import { loadLikedArt } from './widgets/likedArt/load';
 import { loadHeadsUp } from './widgets/headsUp/load';
 import { loadRadioToLive } from './widgets/radioToLive/load';
 import { loadNextUp } from './widgets/nextUp/load';
+import { loadPlanUsage } from './widgets/planUsage/load';
 
 // Server only: every widget's load, keyed by widget. The viewer is the session user and the
 // config has already been through parseConfig.
@@ -36,6 +37,8 @@ const loadData = async (widget: PlacedWidget, viewer: User, viewerId: number): P
 			return { ...widget, data: await loadRadioToLive(viewerId, widget.config) };
 		case 'nextUp':
 			return { ...widget, data: await loadNextUp(viewerId) };
+		case 'planUsage':
+			return { ...widget, data: await loadPlanUsage(viewerId) };
 	}
 };
 

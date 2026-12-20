@@ -69,7 +69,12 @@ export default function Profile(props:{profile:SidebarProfile, user:User, getUpd
                 <p className="truncate text-base font-bold text-lvartsmusic-foreground">
                     {profile.displayname || (profile.handle ? `@${profile.handle}` : '')}
                 </p>
-                {profile.planBadge && <PlanBadge badge={profile.planBadge} />}
+                {(profile.planBadge || profile.foundingMember) &&
+                    <div className="mt-1 flex justify-center gap-1">
+                        {profile.planBadge && <PlanBadge badge={profile.planBadge} />}
+                        {profile.foundingMember && <PlanBadge badge="founding" />}
+                    </div>
+                }
                 {profile.handle &&
                     <p className="text-sm text-lvartsmusic-muted">@{profile.handle}</p>
                 }

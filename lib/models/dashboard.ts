@@ -6,9 +6,10 @@ import type { Genre } from '@/constants/genres';
 import type { RsvpStatus } from '@/lib/events/rsvp';
 import type { EventChangeField } from '@/lib/events/eventChanges';
 import type { Medium } from '@/constants/mediums';
+import type { PlanKey, PlanUsage } from './plans';
 
 export type WidgetKey = 'profile' | 'weather' | 'upcomingEvents' | 'whoToFollow' | 'yourPages'
-	| 'myCalendar' | 'likedArt' | 'headsUp' | 'radioToLive' | 'nextUp';
+	| 'myCalendar' | 'likedArt' | 'headsUp' | 'radioToLive' | 'nextUp' | 'planUsage';
 
 export type DashboardArea = 'left' | 'right';
 
@@ -48,6 +49,7 @@ export type WidgetConfigs = {
 	headsUp: HeadsUpConfig;
 	radioToLive: RadioToLiveConfig;
 	nextUp: EmptyConfig;
+	planUsage: EmptyConfig;
 };
 
 export type UpcomingEventItem = {
@@ -108,6 +110,9 @@ export type NextUpEvent = UpcomingEventItem & { ticketurl: string | null; addres
 // serverNow lets the countdown correct for a wrong clock on the member's device.
 export type NextUpData = { event: NextUpEvent | null; serverNow: Date };
 
+// The viewer's own plan and counts.
+export type PlanUsageData = { planKey: PlanKey; planName: string; usage: PlanUsage[] };
+
 export type WidgetData = {
 	profile: SidebarProfile | null;
 	weather: CurrentWeather | null;
@@ -119,6 +124,7 @@ export type WidgetData = {
 	headsUp: HeadsUpItem[];
 	radioToLive: RadioToLiveItem[];
 	nextUp: NextUpData;
+	planUsage: PlanUsageData;
 };
 
 // One placed widget. Indexing by key keeps each key paired with its own config type.

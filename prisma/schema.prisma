@@ -170,9 +170,41 @@ model subscriptions {
   stripeeventat        DateTime?   @db.Timestamptz(6)
   // When the 7-days-left reminder of a failed payment was emailed.
   graceremindedat      DateTime?   @db.Timestamptz(6)
+  // When the week-before reminder of a grant ending was emailed.
+  compremindedat       DateTime?   @db.Timestamptz(6)
   createdat            DateTime    @default(now()) @db.Timestamptz(6)
   updatedat            DateTime    @default(now()) @db.Timestamptz(6)
   userdetails          userdetails @relation(fields: [userdetailsid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "subscriptions_userdetailsFK")
+}
+
+// Every admin change to a member's plan (lib/plans/comp.ts). action is grant_comp, end_comp,
+// founding or hardship_rejected; detail holds the plan, end date and reason.
+model planauditlog {
+  id                  Int          @id @default(autoincrement())
+  adminuserdetailsid  Int?
+  targetuserdetailsid Int
+  action              String       @db.VarChar
+  detail              Json         @default("{}")
+  createdat           DateTime     @default(now()) @db.Timestamptz(6)
+  admin               userdetails? @relation("planauditlog_admin", fields: [adminuserdetailsid], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "planauditlog_adminFK")
+  target              userdetails  @relation("planauditlog_target", fields: [targetuserdetailsid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "planauditlog_targetFK")
+
+  @@index([targetuserdetailsid], map: "planauditlog_target_IX")
+}
+
+// A member asking for a plan they can't afford; approving grants a comp. status is open,
+// approved or rejected. At most one open request per member (a partial unique index in the migration).
+model hardshiprequests {
+  id            Int         @id @default(autoincrement())
+  userdetailsid Int
+  plan          String      @db.VarChar
+  message       String?     @db.VarChar
+  status        String      @default("open") @db.VarChar
+  createdat     DateTime    @default(now()) @db.Timestamptz(6)
+  resolvedat    DateTime?   @db.Timestamptz(6)
+  userdetails   userdetails @relation(fields: [userdetailsid], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "hardshiprequests_userdetailsFK")
+
+  @@index([status], map: "hardshiprequests_status_IX")
 }
 
 // Stripe webhook events already processed (lib/plans/applyStripeEvent.ts); a repeat delivery is skipped.
@@ -426,6 +458,8 @@ model userdetails {
   suspended                                                                    Boolean?               @default(false)
   // Who sees that this user is going to or interested in an event: public, followers or private.
   rsvpvisibility                                                               String                 @default("followers") @db.VarChar
+  // Owned a page when paid plans launched (scripts/grantFoundingMembers.ts); shown as a badge for good.
+  foundingmember                                                               Boolean                @default(false)
   followers_followers_followinguserdetailsidTouserdetails                      followers[]            @relation("followers_followinguserdetailsidTouserdetails")
   followers_followers_userdetailsidTouserdetails                               followers[]            @relation("followers_userdetailsidTouserdetails")
   postlikes                                                                    postlikes[]
@@ -452,6 +486,9 @@ model userdetails {
   calendarfeeds                                                                calendarfeeds?
   subscriptions                                                                subscriptions?
   planlimitoverrides                                                           planlimitoverrides?
+  planauditmade                                                                planauditlog[]         @relation("planauditlog_admin")
+  planauditreceived                                                            planauditlog[]         @relation("planauditlog_target")
+  hardshiprequests                                                             hardshiprequests[]
 
   @@index([displayname, handle], map: "name_IX")
 }

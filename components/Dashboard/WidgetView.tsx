@@ -10,6 +10,7 @@ import LikedArtView from "./widgets/LikedArtView";
 import HeadsUpView from "./widgets/HeadsUpView";
 import RadioToLiveView from "./widgets/RadioToLiveView";
 import NextUpView from "./widgets/NextUpView";
+import PlanUsageView from "./widgets/PlanUsageView";
 
 // Renders a widget from its loaded data only, so it works on the server and in the editor.
 export default function WidgetView({ widget, viewer }: { widget: LoadedWidget; viewer: User }) {
@@ -34,6 +35,8 @@ export default function WidgetView({ widget, viewer }: { widget: LoadedWidget; v
 			return <RadioToLiveView data={widget.data}/>;
 		case 'nextUp':
 			return <NextUpView data={widget.data}/>;
+		case 'planUsage':
+			return <PlanUsageView data={widget.data}/>;
 	}
 }
 

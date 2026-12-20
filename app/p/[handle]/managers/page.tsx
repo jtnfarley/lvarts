@@ -4,8 +4,8 @@ import { currentUser } from '@/app/data/currentUser';
 import { getPageByHandle, getPageManagers } from '@/app/data/pages';
 import PageManagersPanel from '@/components/Pages/PageManagersPanel';
 import { canManagePage } from '@/lib/auth/canManagePage';
-import { loadPlanKey, planLimit } from '@/lib/plans/quota';
-import { PLANS } from '@/lib/plans/plans';
+import { peekQuota } from '@/lib/plans/quota';
+import { remainingMessage } from '@/lib/plans/quotaMessage';
 
 export default async function PageManagers({ params }: { params: Promise<{ handle: string }> }) {
 	const user = await currentUser();
@@ -15,15 +15,14 @@ export default async function PageManagers({ params }: { params: Promise<{ handl
 
 	const [managers, isOwner] = await Promise.all([getPageManagers(page.id), canManagePage(viewerId, page.id, true)]);
 	// How many managers the page may have follows its owner's plan.
-	const ownerId = managers.find((manager) => manager.role === 'owner')?.userdetailsid;
-	const ownerPlan = ownerId === undefined ? 'free' : await loadPlanKey(ownerId);
+	const managerHint = remainingMessage(await peekQuota(viewerId, 'manager', { pageId: page.id }));
 
 	return (
 		<div className='flex flex-col gap-5'>
 			<h1 className='text-2xl font-bold'>Who manages <Link href={`/p/${page.handle}`}>{page.name}</Link></h1>
 			<p className='text-sm text-lvartsmusic-muted'>
 				Managers can edit the page. Only the owner can add or remove managers, or delete it.
-				On the owner’s {PLANS[ownerPlan].name} plan this page can have up to {planLimit(ownerPlan, 'manager')} managers besides the owner.
+				How many managers a page can have besides the owner depends on the owner’s plan. {managerHint}{isOwner && <> <Link href='/pricing' className='underline'>See plans</Link></>}
 			</p>
 			<section className='lvartsmusic-card p-5'>
 				<PageManagersPanel pageId={page.id} pageName={page.name} managers={managers} viewerId={viewerId} isOwner={isOwner}/>

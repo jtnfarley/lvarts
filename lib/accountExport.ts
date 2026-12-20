@@ -23,7 +23,7 @@ export const buildAccountExport = async (userdetailsid: number) => {
 
     const handleSelect = { select: { handle: true } } as const;
 
-    const [posts, likes, following, followers, blocks, notifications, boosts, reports, deviceCount, settings, aiRequests, rsvps, pagesManaged, pagesFollowed, pageClaims, dashboardWidgets, calendarFeed, subscription, planOverrides] =
+    const [posts, likes, following, followers, blocks, notifications, boosts, reports, deviceCount, settings, aiRequests, rsvps, pagesManaged, pagesFollowed, pageClaims, dashboardWidgets, calendarFeed, subscription, planOverrides, hardshipRequests, planChanges] =
         await Promise.all([
             prisma.posts.findMany({
                 where: { id: { in: authored.map((row) => row.postid) } },
@@ -103,6 +103,8 @@ export const buildAccountExport = async (userdetailsid: number) => {
                 select: { plan: true, status: true, interval: true, currentperiodend: true, graceuntil: true, compuntil: true },
             }),
             prisma.planlimitoverrides.findUnique({ where: { userdetailsid }, select: { grandfatheredat: true, audiotracks: true, artposts: true } }),
+            prisma.hardshiprequests.findMany({ where: { userdetailsid }, orderBy: { createdat: 'asc' } }),
+            prisma.planauditlog.findMany({ where: { targetuserdetailsid: userdetailsid }, orderBy: { createdat: 'asc' }, select: { action: true, detail: true, createdat: true } }),
         ]);
 
     return {
@@ -117,6 +119,7 @@ export const buildAccountExport = async (userdetailsid: number) => {
             links: details.userdetailsurls.map(({ urlname, url }) => ({ name: urlname, url })),
             createdAt: details.createdat,
             goingInterestedVisibility: details.rsvpvisibility,
+            foundingMember: details.foundingmember,
         },
         // Includes your comments (type "comment", with the post they replied to), private posts
         // and imported events you have not published yet.
@@ -231,5 +234,8 @@ export const buildAccountExport = async (userdetailsid: number) => {
             audioTracks: planOverrides.audiotracks,
             artPosts: planOverrides.artposts,
         },
+        planRequests: hardshipRequests.map((request) => ({ plan: request.plan, message: request.message, status: request.status, createdAt: request.createdat, resolvedAt: request.resolvedat })),
+        // Free months and other changes our admins made to your plan (who made them is not included).
+        planChanges: planChanges.map((change) => ({ action: change.action, detail: change.detail, createdAt: change.createdat })),
     };
 };

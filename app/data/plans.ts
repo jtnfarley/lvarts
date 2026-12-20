@@ -45,3 +45,6 @@ export const getPageOwnerPlan = async (pageId: number): Promise<PlanKey> => {
 	const owner = await prisma.pagemanagers.findFirst({ where: { pageid: pageId, role: 'owner' }, select: { userdetailsid: true } });
 	return owner ? loadPlanKey(owner.userdetailsid) : 'free';
 };
+
+export const hasOpenHardshipRequest = async (userdetailsid: number): Promise<boolean> =>
+	(await prisma.hardshiprequests.count({ where: { userdetailsid, status: 'open' } })) > 0;

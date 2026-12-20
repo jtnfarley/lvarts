@@ -27,7 +27,9 @@
     "test:widgets": "npx tsx --tsconfig scripts/tsconfig.json --test lib/dashboard/widgets/*.test.ts",
     "test:plans": "npx tsx --tsconfig scripts/tsconfig.json --test lib/plans/plans.test.ts",
     "test:billing": "npx tsx --tsconfig scripts/tsconfig.json --test lib/plans/billing.test.ts",
-    "plans:grandfather": "npx tsx --env-file=.env --tsconfig scripts/tsconfig.json scripts/grandfatherPlans.ts"
+    "test:planadmin": "npx tsx --tsconfig scripts/tsconfig.json --test lib/plans/planadmin.test.ts",
+    "plans:grandfather": "npx tsx --env-file=.env --tsconfig scripts/tsconfig.json scripts/grandfatherPlans.ts",
+    "plans:founding": "npx tsx --env-file=.env --tsconfig scripts/tsconfig.json scripts/grantFoundingMembers.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",
