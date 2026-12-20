@@ -1,5 +1,6 @@
 import type Stripe from 'stripe';
 import { isBillingInterval, isPaidPlanKey, type BillingInterval, type PaidPlanKey } from '@/lib/plans/stripePrices';
+import { topupMetadata } from '@/lib/credits/topup';
 
 // The Stripe calls behind startCheckout, with the client passed in so tests use a fake.
 
@@ -44,6 +45,26 @@ export const checkoutSessionUrl = async (input: CheckoutInput, client: CheckoutC
 		subscription_data: { metadata: { userdetailsid: String(input.userdetailsid) } },
 		success_url: `${input.siteUrl}/settings/plan?checkout=success`,
 		cancel_url: `${input.siteUrl}/settings/plan?checkout=canceled`,
+	});
+	if (!session.url) throw new Error('Stripe returned a checkout session without a URL');
+	return session.url;
+};
+
+// A one-time payment for a pack of credits. It reuses the member's Stripe customer when there
+// is one, and otherwise only prefills the email (a top-up needs no saved customer).
+export const creditTopupSessionUrl = async (input: CheckoutInput, client: CheckoutClient): Promise<string> => {
+	const buyer: Pick<Stripe.Checkout.SessionCreateParams, 'customer' | 'customer_email'> = {};
+	if (input.customerId) buyer.customer = input.customerId;
+	else if (input.email) buyer.customer_email = input.email;
+
+	const session = await client.checkout.sessions.create({
+		mode: 'payment',
+		...buyer,
+		client_reference_id: String(input.userdetailsid),
+		line_items: [{ price: input.priceId, quantity: 1 }],
+		metadata: topupMetadata(input.userdetailsid),
+		success_url: `${input.siteUrl}/settings/plan?topup=success`,
+		cancel_url: `${input.siteUrl}/settings/plan`,
 	});
 	if (!session.url) throw new Error('Stripe returned a checkout session without a URL');
 	return session.url;

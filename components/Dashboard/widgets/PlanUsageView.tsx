@@ -30,6 +30,10 @@ export default function PlanUsageView({ data }: { data: WidgetData['planUsage'] 
 						)}
 					</li>
 				))}
+				<li className="flex justify-between">
+					<span>Agent credits</span>
+					<span>{data.credits.total}</span>
+				</li>
 			</ul>
 			{data.planKey !== "venue" && (
 				<Link href="/pricing" className="lvartsmusic-pill-outline mx-4 mb-3 block text-center">Upgrade for more</Link>

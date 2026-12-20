@@ -190,6 +190,7 @@ const deleteProfileAndContent = async (
     await tx.subscriptions.deleteMany({ where: { userdetailsid } });
     await tx.planlimitoverrides.deleteMany({ where: { userdetailsid } });
     await tx.hardshiprequests.deleteMany({ where: { userdetailsid } });
+    await tx.creditledger.deleteMany({ where: { userdetailsid } });
     // Changes made to this member's plan; changes they made as an admin keep the row with no admin.
     await tx.planauditlog.deleteMany({ where: { targetuserdetailsid: userdetailsid } });
     await tx.planauditlog.updateMany({ where: { adminuserdetailsid: userdetailsid }, data: { adminuserdetailsid: null } });

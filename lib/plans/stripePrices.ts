@@ -22,6 +22,13 @@ export const priceIdFor = (plan: PaidPlanKey, interval: BillingInterval, env: En
 	return priceId;
 };
 
+// The price of a credit top-up pack (lib/credits/topup.ts).
+export const creditTopupPriceId = (env: Env = process.env): string => {
+	const priceId = env.STRIPE_PRICE_CREDITS_500;
+	if (!priceId) throw new Error('Missing STRIPE_PRICE_CREDITS_500 env var');
+	return priceId;
+};
+
 // Which plan and interval a Stripe price is, or undefined for a price that isn't a plan (a boost, say).
 export const planForPriceId = (priceId: string, env: Env = process.env): { plan: PaidPlanKey; interval: BillingInterval } | undefined => {
 	for (const plan of PAID_PLANS) {

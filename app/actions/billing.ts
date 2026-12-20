@@ -4,8 +4,8 @@ import { redirect } from 'next/navigation';
 import { prisma } from '@/prisma';
 import { isLoggedIn } from '@/app/data/currentUser';
 import { stripe } from '@/lib/stripe';
-import { checkoutSessionUrl, hasLiveStripeSubscription, parseCheckoutChoice } from '@/lib/plans/checkout';
-import { priceIdFor } from '@/lib/plans/stripePrices';
+import { checkoutSessionUrl, creditTopupSessionUrl, hasLiveStripeSubscription, parseCheckoutChoice } from '@/lib/plans/checkout';
+import { creditTopupPriceId, priceIdFor } from '@/lib/plans/stripePrices';
 
 // Every export here is a public endpoint: the member comes from the session, and the plan
 // is never trusted from the browser beyond picking which price to check out.
@@ -56,4 +56,19 @@ export const openBillingPortal = async (): Promise<void> => {
 	const row = await prisma.subscriptions.findUnique({ where: { userdetailsid }, select: { stripecustomerid: true } });
 	if (!row?.stripecustomerid) throw new Error('There is no billing account to manage yet');
 	redirect(await portalUrl(row.stripecustomerid));
+};
+
+// Buys a pack of agent credits (lib/credits/topup.ts); the webhook adds them once Stripe says it's paid.
+// Not offered in the UI until the first agent ships.
+export const startCreditTopup = async (): Promise<void> => {
+	const user = await isLoggedIn();
+	const userdetailsid = user?.userdetails?.id;
+	if (!userdetailsid) throw new Error('Please sign in first');
+
+	const row = await prisma.subscriptions.findUnique({ where: { userdetailsid }, select: { stripecustomerid: true } });
+	const url = await creditTopupSessionUrl(
+		{ userdetailsid, email: user.email ?? null, customerId: row?.stripecustomerid ?? null, priceId: creditTopupPriceId(), siteUrl: siteUrl() },
+		stripe,
+	);
+	redirect(url);
 };

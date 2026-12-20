@@ -3,6 +3,8 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '@/prisma';
 import { sendPlanNotice } from '@/lib/plans/billingMail';
 import { planForPriceId } from '@/lib/plans/stripePrices';
+import { recordTopup } from '@/lib/credits/store';
+import { toCreditTopup } from '@/lib/credits/topup';
 import {
 	decideInvoiceEvent,
 	decideSubscriptionEvent,
@@ -72,6 +74,15 @@ const applyInvoice = async (tx: Prisma.TransactionClient, event: Stripe.Event, i
 // Links the Stripe customer to the member who checked out; the subscription events that
 // follow carry the plan itself. A row made here has status canceled, which means Free.
 const applyCheckout = async (tx: Prisma.TransactionClient, session: Stripe.Checkout.Session): Promise<Outcome> => {
+	// A paid credit top-up: the credits go on the member's ledger, keyed by the session id.
+	const topup = toCreditTopup(session);
+	if (topup) {
+		if (await tx.userdetails.findUnique({ where: { id: topup.userdetailsid }, select: { id: true } })) {
+			await recordTopup(tx, topup.userdetailsid, topup.credits, topup.ref);
+		}
+		return null;
+	}
+
 	const userdetailsid = Number(session.client_reference_id);
 	const customerId = typeof session.customer === 'string' ? session.customer : session.customer?.id;
 	if (session.mode !== 'subscription' || !Number.isInteger(userdetailsid) || !customerId) return null;

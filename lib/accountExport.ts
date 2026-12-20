@@ -23,7 +23,7 @@ export const buildAccountExport = async (userdetailsid: number) => {
 
     const handleSelect = { select: { handle: true } } as const;
 
-    const [posts, likes, following, followers, blocks, notifications, boosts, reports, deviceCount, settings, aiRequests, rsvps, pagesManaged, pagesFollowed, pageClaims, dashboardWidgets, calendarFeed, subscription, planOverrides, hardshipRequests, planChanges] =
+    const [posts, likes, following, followers, blocks, notifications, boosts, reports, deviceCount, settings, aiRequests, rsvps, pagesManaged, pagesFollowed, pageClaims, dashboardWidgets, calendarFeed, subscription, planOverrides, hardshipRequests, planChanges, creditRows] =
         await Promise.all([
             prisma.posts.findMany({
                 where: { id: { in: authored.map((row) => row.postid) } },
@@ -105,6 +105,7 @@ export const buildAccountExport = async (userdetailsid: number) => {
             prisma.planlimitoverrides.findUnique({ where: { userdetailsid }, select: { grandfatheredat: true, audiotracks: true, artposts: true } }),
             prisma.hardshiprequests.findMany({ where: { userdetailsid }, orderBy: { createdat: 'asc' } }),
             prisma.planauditlog.findMany({ where: { targetuserdetailsid: userdetailsid }, orderBy: { createdat: 'asc' }, select: { action: true, detail: true, createdat: true } }),
+            prisma.creditledger.findMany({ where: { userdetailsid }, orderBy: { id: 'asc' }, select: { delta: true, reason: true, ref: true, periodkey: true, createdat: true } }),
         ]);
 
     return {
@@ -237,5 +238,16 @@ export const buildAccountExport = async (userdetailsid: number) => {
         planRequests: hardshipRequests.map((request) => ({ plan: request.plan, message: request.message, status: request.status, createdAt: request.createdat, resolvedAt: request.resolvedat })),
         // Free months and other changes our admins made to your plan (who made them is not included).
         planChanges: planChanges.map((change) => ({ action: change.action, detail: change.detail, createdAt: change.createdat })),
+        // Agent credits: the total, then every change. Top-ups don't show their Stripe payment id.
+        agentCredits: {
+            balance: creditRows.reduce((total, row) => total + row.delta, 0),
+            history: creditRows.map((row) => ({
+                change: row.delta,
+                reason: row.reason,
+                month: row.periodkey,
+                action: row.reason === 'spend' ? row.ref : null,
+                createdAt: row.createdat,
+            })),
+        },
     };
 };

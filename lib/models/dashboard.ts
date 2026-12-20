@@ -7,6 +7,7 @@ import type { RsvpStatus } from '@/lib/events/rsvp';
 import type { EventChangeField } from '@/lib/events/eventChanges';
 import type { Medium } from '@/constants/mediums';
 import type { PlanKey, PlanUsage } from './plans';
+import type { CreditBalance } from '@/lib/credits/ledger';
 
 export type WidgetKey = 'profile' | 'weather' | 'upcomingEvents' | 'whoToFollow' | 'yourPages'
 	| 'myCalendar' | 'likedArt' | 'headsUp' | 'radioToLive' | 'nextUp' | 'planUsage';
@@ -111,7 +112,7 @@ export type NextUpEvent = UpcomingEventItem & { ticketurl: string | null; addres
 export type NextUpData = { event: NextUpEvent | null; serverNow: Date };
 
 // The viewer's own plan and counts.
-export type PlanUsageData = { planKey: PlanKey; planName: string; usage: PlanUsage[] };
+export type PlanUsageData = { planKey: PlanKey; planName: string; usage: PlanUsage[]; credits: CreditBalance };
 
 export type WidgetData = {
 	profile: SidebarProfile | null;

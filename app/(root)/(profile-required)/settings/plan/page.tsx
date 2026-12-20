@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { currentUser } from '@/app/data/currentUser';
 import { getEffectivePlan, getUsage, hasOpenHardshipRequest } from '@/app/data/plans';
 import HardshipRequestForm from '@/components/Plans/HardshipRequestForm';
+import { getCreditBalance } from '@/lib/credits/store';
 import { openBillingPortal } from '@/app/actions/billing';
 import { PLANS } from '@/lib/plans/plans';
 import type { QuotaKind } from '@/lib/models/plans';
@@ -27,7 +28,12 @@ export default async function PlanSettings({ searchParams }: { searchParams: Pro
 	if (!user.userdetails) return null;
 	const { checkout } = await searchParams;
 
-	const [membership, usage, hardshipOpen] = await Promise.all([getEffectivePlan(user.userdetails.id), getUsage(user.userdetails.id), hasOpenHardshipRequest(user.userdetails.id)]);
+	const [membership, usage, hardshipOpen, credits] = await Promise.all([
+		getEffectivePlan(user.userdetails.id),
+		getUsage(user.userdetails.id),
+		hasOpenHardshipRequest(user.userdetails.id),
+		getCreditBalance(user.userdetails.id),
+	]);
 	const plan = PLANS[membership.planKey];
 	const now = new Date();
 	const inGrace = membership.status === 'past_due' && membership.graceUntil !== null && membership.graceUntil > now;
@@ -90,6 +96,16 @@ export default async function PlanSettings({ searchParams }: { searchParams: Pro
 				</ul>
 				<p className="mt-4 text-sm text-lvartsmusic-muted">
 					Posts made as a page count against the page owner&apos;s plan. Events are never limited. Changing plans never hides or deletes anything you&apos;ve posted.
+				</p>
+			</section>
+
+			<section className="mt-8">
+				<h2 className="text-lg font-semibold">Agent credits</h2>
+				<p className="mt-1 text-sm">
+					{credits.monthly} left this month{credits.topup > 0 && `, plus ${credits.topup} from top-ups`}.
+				</p>
+				<p className="mt-1 text-sm text-lvartsmusic-muted">
+					Agents are coming soon. {plan.name} adds {plan.limits.agentCreditsPerMonth} credits each month; unused monthly credits don&apos;t carry over.
 				</p>
 			</section>
 
